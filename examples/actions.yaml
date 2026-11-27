@@ -42,8 +42,10 @@ actions:
       case $PULT_VAULT in personal) unset RBW_PROFILE ;; *) export RBW_PROFILE="$PULT_VAULT" ;; esac
       rbw lock && echo locked
 
-  # The inhibitor must outlive the SSH connection, so setsid -f detaches it;
-  # its output goes to /dev/null, or the connection would stay open.
+  # The inhibitor runs as a transient unit of the user's systemd manager: it
+  # outlives the SSH connection, and polkit judges it by the local desktop
+  # session. From the SSH session itself (remote) polkit refuses a sleep
+  # inhibitor. A new keep-awake replaces the one that runs.
   - id: keep-awake
     title: Keep awake
     group: Session
@@ -64,27 +66,31 @@ actions:
       if [ "$PULT_LID" = true ]; then what="$what:handle-lid-switch"; fi
       until=$(date -d "+$PULT_HOURS hours" +%H:%M)
       why="Pult keep-awake until $until"
-      setsid -f systemd-inhibit --what="$what" --who=pult --why="$why" \
-        sleep "${PULT_HOURS}h" >/dev/null 2>&1
+      export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+      systemctl --user stop pult-keep-awake 2>/dev/null
+      systemd-run --user --quiet --collect --unit=pult-keep-awake \
+        systemd-inhibit --what="$what" --who=pult --why="$why" \
+        sleep "${PULT_HOURS}h" || exit 1
       sleep 1
       if systemd-inhibit --list --no-legend | grep -qF "$why"; then
         echo "awake until $until ($what)"
       else
         echo "keep-awake failed: systemd-inhibit holds no inhibitor" >&2
+        journalctl --user -u pult-keep-awake -n 5 --no-pager -o cat >&2
         exit 1
       fi
 
-  # Ending systemd-inhibit releases its inhibitor and ends its sleep too.
+  # Stopping the unit ends systemd-inhibit, which releases its inhibitor.
   - id: allow-sleep
     title: Allow sleep
     group: Session
     run: |
-      pkill -u "$(id -u)" -f '^systemd-inhibit .*--who=pult '
-      case $? in
-        0) echo "sleep allowed" ;;
-        1) echo "no keep-awake was held" ;;
-        *) exit 1 ;;
-      esac
+      export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+      if systemctl --user is-active --quiet pult-keep-awake; then
+        systemctl --user stop pult-keep-awake && echo "sleep allowed"
+      else
+        echo "no keep-awake was held"
+      fi
 
   - id: lock-screen
     title: Lock the screen
