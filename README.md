@@ -48,6 +48,13 @@ sleep again, lock the screen, and start a Claude Code session with Remote
 Control in a herdr tab. `pult check` names each fault with its line, and
 `pult list` shows what the app will list.
 
+At the first connection the app shows the machine's host key fingerprint
+before it trusts it. `pult host-key` prints the fingerprints to compare with:
+those of OpenSSH from `/etc/ssh`, and those of Tailscale SSH from
+`/var/lib/tailscale/ssh`, which only root reads and which `ssh-keygen` 8.9
+cannot parse (PKCS#8). When a directory needs root, it prints the `sudo`
+command with its own full path, since `sudo` does not search `~/.local/bin`.
+
 ## Building the Core for Android
 
 `make bind` builds the Go Core into an Android library, `build/core.aar`, for
