@@ -158,7 +158,8 @@ release installs over it.
       its tests. `make toolchain-install` installs the SDK packages of
       `toolchain.env` on an empty SDK, the command-line tools checked against
       the repository's SHA-1; each action is pinned to a release commit.
-- [ ] The Operator creates the release signing key and stores it; CI signs the
-      release APK with it from a repository secret.
+- [x] The Operator creates the release signing key and stores it; CI signs the
+      release APK with it from a repository secret. On master, `make release`
+      signs the APK and checks its only signer against `release-cert.sha256`.
 - [ ] A release on each tag; install it on the phone, then install the next one
       over it.
