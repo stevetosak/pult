@@ -2,7 +2,7 @@
 title: "First version: Actions and a terminal from the phone"
 description: "The first version of Pult: the Action file and the pult command on a Machine, the Go Core with its Bridge, the Android app with one-tap Actions and a terminal, and a signed release the Operator installs."
 type: plan
-status: active
+status: done
 topics: [android, remote-access]
 ---
 
@@ -161,5 +161,9 @@ release installs over it.
 - [x] The Operator creates the release signing key and stores it; CI signs the
       release APK with it from a repository secret. On master, `make release`
       signs the APK and checks its only signer against `release-cert.sha256`.
-- [ ] A release on each tag; install it on the phone, then install the next one
-      over it.
+- [x] A release on each tag; install it on the phone, then install the next one
+      over it. A tag `v<major>.<minor>.<patch>` on a master commit makes a
+      GitHub Release with the signed APK and its SHA-256; the version code
+      comes from the tag. 0.1.0 installed from GitHub, and 0.1.1 installed over
+      it with the Machine, its pins and the history kept. The debug build is
+      `net.tosak.pult.debug` and installs beside a release.
