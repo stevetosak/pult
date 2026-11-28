@@ -14,8 +14,10 @@ android {
         applicationId = "net.tosak.pult"
         minSdk = rootProject.extra["pult.minSdk"] as Int
         targetSdk = rootProject.extra["pult.compileSdk"] as Int
-        versionCode = 1
-        versionName = "0.1.0"
+        // A release takes both from its tag (scripts/version.sh); a local
+        // build keeps these.
+        versionCode = providers.environmentVariable("PULT_VERSION_CODE").orNull?.toInt() ?: 1
+        versionName = providers.environmentVariable("PULT_VERSION_NAME").orNull ?: "0.1.0"
     }
     buildFeatures {
         compose = true
@@ -35,6 +37,11 @@ android {
         }
     }
     buildTypes {
+        // The debug build is a separate app, so it installs beside a release
+        // without touching the release's data.
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
         }
