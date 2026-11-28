@@ -31,7 +31,9 @@ would make it Java's `wait()`, which `Object` declares final.
 words that can change. The codes are `unpinned` (with the `key` the Machine
 showed), `hostKeyChanged` (with `key` and `pinned`), `notConfirmed`,
 `wrongKind`, `connectionLost`, `stopped` (with `exitCode` when the command
-ended on the signal), `notFound`, `invalid`, `panic` (with the Go stack in
+ended on the signal), `notFound`, `invalid` (with `faults`, each with the
+`field` it names, for the values of a Run the Parameter, so the form shows a
+refusal at its field and Kotlin checks no value itself), `panic` (with the Go stack in
 `detail`) and `internal`. The Core marks an input it refuses with
 `core.ErrInvalid` without changing the error's text, so `invalid` covers its
 own checks and the Bridge's decoding alike.

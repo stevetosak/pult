@@ -21,7 +21,12 @@ sealed class PultError(message: String) : Exception(message) {
     /** The call was stopped; [exitCode] is the command's, when one arrived. */
     class Stopped(message: String, val exitCode: Int?) : PultError(message)
     class NotFound(message: String) : PultError(message)
-    class Invalid(message: String) : PultError(message)
+
+    /**
+     * The Core refused an input before it did anything. [faults] maps a field
+     * to its fault; for the values of a Run the field is the Parameter's name.
+     */
+    class Invalid(message: String, val faults: Map<String, String> = emptyMap()) : PultError(message)
 
     /** A fault in the Core; [detail] is the Go stack. */
     class Panic(message: String, val detail: String) : PultError(message)
@@ -48,7 +53,7 @@ sealed class PultError(message: String) : Exception(message) {
                 "connectionLost" -> ConnectionLost(m)
                 "stopped" -> Stopped(m, json.exitCode)
                 "notFound" -> NotFound(m)
-                "invalid" -> Invalid(m)
+                "invalid" -> Invalid(m, json.faults.associate { it.field to it.message })
                 "panic" -> Panic(m, json.detail)
                 else -> Internal(m)
             }
@@ -64,4 +69,8 @@ private data class ErrorJson(
     val pinned: JsonObject? = null,
     val exitCode: Int? = null,
     val detail: String = "",
+    val faults: List<FaultJson> = emptyList(),
 )
+
+@Serializable
+private data class FaultJson(val field: String, val message: String)

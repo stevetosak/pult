@@ -66,6 +66,15 @@ class PultErrorTest {
     }
 
     @Test
+    fun invalidCarriesTheFaultOfEachField() {
+        val e = error(
+            """{"code":"invalid","message":"hours: the value is above 12",
+               "faults":[{"field":"hours","message":"the value is above 12"}]}""",
+        ) as PultError.Invalid
+        assertEquals(mapOf("hours" to "the value is above 12"), e.faults)
+    }
+
+    @Test
     fun textThatIsNotJsonIsInternal() {
         val e = PultError.from(Exception("java.lang.UnsatisfiedLinkError"))
         assertTrue(e is PultError.Internal)

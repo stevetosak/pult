@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 /**
  * The JSON values of the Bridge (mobile/json.go, ADR 0005). Unknown keys are
@@ -36,6 +37,8 @@ data class Param(
     val default: String? = null,
     val min: Long? = null,
     val max: Long? = null,
+    /** An RE2 expression that a string must match as a whole. */
+    val pattern: String = "",
     val options: List<String> = emptyList(),
 )
 
@@ -71,14 +74,15 @@ internal data class MachineActionJson(
 /**
  * An Action of a Machine with its pin state. [raw] is the Action exactly as
  * the Core sent it; ConfirmAction and Run take it back unchanged (ADR 0005).
+ * One built in Kotlin (a test's) encodes [action] instead.
  */
-class MachineAction internal constructor(
+class MachineAction(
     val action: Action,
     val pin: String,
     val state: PinState,
     /** The Action as the Operator confirmed it, for a changed Action. */
-    val confirmed: Action?,
-    internal val raw: JsonObject,
+    val confirmed: Action? = null,
+    internal val raw: JsonObject = BridgeJson.encodeToJsonElement(Action.serializer(), action).jsonObject,
 )
 
 @Serializable

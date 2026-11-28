@@ -5,6 +5,7 @@ import net.tosak.pult.bridge.HostKey
 import net.tosak.pult.bridge.Machine
 import net.tosak.pult.bridge.MachineAction
 import net.tosak.pult.bridge.OutputListener
+import net.tosak.pult.bridge.PinState
 import net.tosak.pult.bridge.PultCore
 import net.tosak.pult.bridge.PultError
 import net.tosak.pult.bridge.Run
@@ -44,11 +45,28 @@ class FakeCore : PultCore {
         connectResult()
     }
 
-    override suspend fun confirmAction(machineId: String, action: MachineAction) = error("not used")
-    override suspend fun history(machineId: String): List<Run> = error("not used")
-    override suspend fun actions(machineId: String): List<MachineAction> = error("not used")
-    override suspend fun run(machineId: String, action: MachineAction, values: Map<String, String>, output: OutputListener): Exit =
-        error("not used")
+    /** The Machine's Actions; confirmAction marks one confirmed. */
+    val actions = mutableListOf<MachineAction>()
+    val confirmed = mutableListOf<String>()
+    val runs = mutableListOf<Pair<String, Map<String, String>>>()
+    val history = mutableListOf<Run>()
+
+    /** What the next run does: writes its output and returns the exit code, or throws. */
+    var runResult: suspend (OutputListener) -> Int = { 0 }
+
+    override suspend fun confirmAction(machineId: String, action: MachineAction) {
+        confirmed += action.action.id
+        val i = actions.indexOfFirst { it.action.id == action.action.id }
+        actions[i] = MachineAction(action.action, action.pin, PinState.Confirmed)
+    }
+
+    override suspend fun history(machineId: String): List<Run> = history.toList()
+    override suspend fun actions(machineId: String): List<MachineAction> = actions.toList()
+
+    override suspend fun run(machineId: String, action: MachineAction, values: Map<String, String>, output: OutputListener): Exit {
+        runs += action.action.id to values
+        return Exit(runResult(output))
+    }
     override fun close() {}
 }
 
@@ -64,6 +82,10 @@ object Errors {
     ) as PultError.HostKeyChanged
 
     fun invalid(message: String) = PultError.from(Exception("""{"code":"invalid","message":"$message"}"""))
+
+    fun invalidValue(param: String, message: String) = PultError.from(
+        Exception("""{"code":"invalid","message":"$param: $message","faults":[{"field":"$param","message":"$message"}]}"""),
+    )
 
     val laptopKey = HostKey("ssh-ed25519", "SHA256:first")
 }
