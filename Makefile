@@ -8,7 +8,7 @@ BINDIR ?= $(PREFIX)/bin
 # (arm64) and the emulator (amd64), bound through the Bridge (mobile/).
 include toolchain.env
 ANDROID_HOME ?= $(HOME)/Android/Sdk
-export ANDROID_HOME ANDROID_CMDLINE_TOOLS ANDROID_PLATFORM ANDROID_NDK ANDROID_MIN_API
+export ANDROID_HOME ANDROID_CMDLINE_TOOLS ANDROID_CMDLINE_TOOLS_LINUX_ZIP ANDROID_CMDLINE_TOOLS_LINUX_SHA1 ANDROID_PLATFORM ANDROID_NDK ANDROID_MIN_API
 CORE_AAR := build/core.aar
 # The app's Gradle build reads the Core from this local Maven folder.
 CORE_M2_AAR := build/m2/pult/core/dev/core-dev.aar
