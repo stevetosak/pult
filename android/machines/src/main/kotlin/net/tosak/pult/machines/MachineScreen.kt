@@ -1,0 +1,182 @@
+package net.tosak.pult.machines
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import net.tosak.pult.base.LocalStateColors
+import net.tosak.pult.base.MonoStyle
+import net.tosak.pult.bridge.HostKey
+import net.tosak.pult.bridge.PultCore
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MachineScreen(
+    model: MachineViewModel,
+    core: PultCore,
+    features: List<Feature>,
+    onBack: () -> Unit,
+) {
+    val state by model.state.collectAsStateWithLifecycle()
+    var menu by rememberSaveable { mutableStateOf(false) }
+    var askRemove by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.removed) { if (state.removed) onBack() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(state.machine?.name ?: "") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                },
+                actions = {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; askRemove = true })
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (val c = state.connection) {
+                Connection.Connecting -> Column(
+                    Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator()
+                    TextButton(onClick = onBack) { Text("Cancel") }
+                }
+                is Connection.Unpinned -> HostKeyDialog(c.key, onTrust = model::trust, onCancel = onBack)
+                is Connection.KeyChanged -> KeyChanged(c, onRemove = { askRemove = true }, Modifier.align(Alignment.Center))
+                is Connection.Failed -> Column(
+                    Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(c.message, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = model::connect) { Text("Retry") }
+                }
+                Connection.Connected -> state.machine?.let { machine ->
+                    FeatureTabs(MachineScope(machine, core), features.filter { it.isAvailable(machine) })
+                }
+            }
+        }
+    }
+
+    if (askRemove) {
+        AlertDialog(
+            onDismissRequest = { askRemove = false },
+            title = { Text("Remove ${state.machine?.name ?: "the Machine"}?") },
+            text = { Text("Pult forgets the Machine, its host key and its Action pins. Its history stays.") },
+            confirmButton = { TextButton(onClick = { askRemove = false; model.remove() }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { askRemove = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** The first connection: the key, how to read it on the Machine, Trust or Cancel. */
+@Composable
+private fun HostKeyDialog(key: HostKey, onTrust: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Trust this host key?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("The Machine showed this key for the first time.")
+                KeyText(key)
+                Text(
+                    "To compare, print the fingerprint on the Machine (OpenSSH, then Tailscale SSH):",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                fingerprintCommands(key.algorithm).forEach { Text(it, style = MonoStyle) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onTrust) { Text("Trust") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
+/** A changed key stops the Machine; no button trusts the new key (ADR 0007). */
+@Composable
+private fun KeyChanged(c: Connection.KeyChanged, onRemove: () -> Unit, modifier: Modifier) {
+    Column(modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("The host key changed", style = MaterialTheme.typography.titleLarge, color = LocalStateColors.current.stop)
+        Text(
+            "The Machine showed another key than the one you trusted. If the system was not set up again, " +
+                "someone may be between the phone and the Machine.",
+        )
+        Text("Trusted", style = MaterialTheme.typography.labelMedium)
+        KeyText(c.pinned)
+        Text("Shown now", style = MaterialTheme.typography.labelMedium)
+        KeyText(c.shown)
+        Text(
+            "To go on, remove the Machine and add it again. That also clears its Action pins.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Button(onClick = onRemove) { Text("Remove Machine") }
+    }
+}
+
+@Composable
+private fun KeyText(key: HostKey) {
+    Column {
+        Text(key.algorithm, style = MonoStyle)
+        Text(key.fingerprint, style = MonoStyle)
+    }
+}
+
+@Composable
+private fun FeatureTabs(scope: MachineScope, features: List<Feature>) {
+    if (features.isEmpty()) {
+        Box(Modifier.fillMaxSize()) {
+            Text("Connected", Modifier.align(Alignment.Center), color = LocalStateColors.current.ok)
+        }
+        return
+    }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    Column {
+        PrimaryTabRow(selectedTabIndex = selected) {
+            features.forEachIndexed { i, f ->
+                Tab(
+                    selected = i == selected,
+                    onClick = { selected = i },
+                    text = { Text(f.title) },
+                    icon = { Icon(f.icon, contentDescription = null) },
+                )
+            }
+        }
+        features[selected.coerceIn(features.indices)].Content(scope)
+    }
+}

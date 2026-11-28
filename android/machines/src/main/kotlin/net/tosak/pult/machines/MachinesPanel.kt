@@ -23,12 +23,39 @@ class MachinesPanel(
     override fun NavGraphBuilder.graph(nav: NavController) {
         navigation(route = this@MachinesPanel.id, startDestination = Routes.LIST) {
             composable(Routes.LIST) {
-                MachinesScreen(viewModel { MachinesViewModel(core) })
+                MachinesScreen(
+                    viewModel { MachinesViewModel(core) },
+                    onAdd = { nav.navigate(Routes.ADD) },
+                    onOpen = { nav.navigate(Routes.machine(it.id)) },
+                )
+            }
+            composable(Routes.ADD) {
+                AddMachineScreen(
+                    viewModel { AddMachineViewModel(core) },
+                    onBack = { nav.popBackStack() },
+                    // The new Machine's screen connects and asks for its host key.
+                    onSaved = { machineId ->
+                        nav.navigate(Routes.machine(machineId)) { popUpTo(Routes.ADD) { inclusive = true } }
+                    },
+                )
+            }
+            composable(Routes.MACHINE) { entry ->
+                val machineId = requireNotNull(entry.arguments?.getString(Routes.MACHINE_ID))
+                MachineScreen(
+                    viewModel { MachineViewModel(core, machineId) },
+                    core = core,
+                    features = features,
+                    onBack = { nav.popBackStack(Routes.LIST, inclusive = false) },
+                )
             }
         }
     }
 
     private object Routes {
         const val LIST = "machines/list"
+        const val ADD = "machines/add"
+        const val MACHINE_ID = "machineId"
+        const val MACHINE = "machines/machine/{$MACHINE_ID}"
+        fun machine(id: String) = "machines/machine/$id"
     }
 }
