@@ -130,7 +130,7 @@ again before it runs.
       the theme
       ([ADR 0006](../adr/0006-the-app-is-a-host-of-panels-with-own-code-wiring-and-the-tosak-theme.md),
       [ADR 0007](../adr/0007-the-machines-panel-runs-on-one-tap-and-asks-only-where-it-must.md)).
-- [ ] Core: keep the confirmed Action beside its pin, for the Pin dialog's
+- [x] Core: keep the confirmed Action beside its pin, for the Pin dialog's
       diff, and write a Run when it starts and complete it when it ends, so a
       Run the app's end stopped reads "ended with the app"; the Bridge returns
       both (ADR 0007).
