@@ -1,0 +1,34 @@
+# The pinned toolchain on an empty Android SDK: Go from go.mod, the JDK, Gradle
+# with its cache and wrapper check, and the SDK packages of toolchain.env,
+# checked against their pins. The repository must be checked out first.
+name: Pinned toolchain
+description: Go, the JDK, Gradle and the Android SDK packages that the repository pins.
+runs:
+  using: composite
+  steps:
+    # An empty SDK, so the run installs only what toolchain.env pins and
+    # never uses the runner's own packages. Its path has no "..", which
+    # sdkmanager's unzip takes for an entry that escapes the SDK.
+    - name: Empty Android SDK
+      shell: bash
+      run: |
+        echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+        echo "ANDROID_SDK_ROOT=" >> "$GITHUB_ENV"
+
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+
+    # The JDK major version of the development machine; the Android Gradle
+    # Plugin needs 17 or later.
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    # Caches Gradle's downloads and checks the wrapper's checksum.
+    - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+    - name: Android SDK
+      shell: bash
+      run: make toolchain-install && make toolchain-check

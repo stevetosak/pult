@@ -92,3 +92,17 @@ signer is the certificate in [release-cert.sha256](release-cert.sha256). That
 digest is public: `apksigner verify --print-certs` shows it for any APK, so a
 downloaded APK can be checked against it the same way. On master, CI runs
 `make release` and keeps the APK as an artifact.
+
+## Releases
+
+A tag `v<major>.<minor>.<patch>` on a master commit makes a GitHub Release
+([.github/workflows/release.yml](.github/workflows/release.yml)): the Go tests
+run, `make release` builds the APK signed with the release key and checks its
+signer, and the release gets `pult-<version>.apk` with its SHA-256. The version
+comes from the tag ([scripts/version.sh](scripts/version.sh)): the version
+code is major×10000 + minor×100 + patch, so a higher tag always has a higher
+code and installs over the release before it.
+
+The debug build is a separate app, `net.tosak.pult.debug` ("Pult debug"), so
+it installs beside a release without touching the release's Machines and
+pins.

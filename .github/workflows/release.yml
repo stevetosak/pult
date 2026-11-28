@@ -1,0 +1,51 @@
+# A GitHub Release for each tag v<major>.<minor>.<patch> on a master commit:
+# the APK signed with the release key, its signer checked against
+# release-cert.sha256, and its SHA-256. The version comes from the tag
+# (scripts/version.sh), so each higher tag installs over the one before.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write # creates the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: The tag names a release and its commit is on master
+        run: |
+          sh scripts/version.sh "$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/master
+
+      - uses: ./.github/actions/toolchain
+
+      - name: Go tests
+        run: make test
+
+      - uses: ./.github/actions/signed-apk
+        with:
+          keystore-b64: ${{ secrets.PULT_SIGNING_KEYSTORE_B64 }}
+          password: ${{ secrets.PULT_SIGNING_PASSWORD }}
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="pult-$PULT_VERSION_NAME.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" \
+            --verify-tag --title "Pult $PULT_VERSION_NAME" --generate-notes

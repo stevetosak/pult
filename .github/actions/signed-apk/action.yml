@@ -1,0 +1,26 @@
+# The release APK, signed with the release key and checked against
+# release-cert.sha256 (make release). The keystore is decoded into the
+# runner's temp folder and removed after. A composite action cannot read
+# secrets, so the caller passes them as inputs.
+name: Signed release APK
+description: Builds the release APK with the release key and checks its signer.
+inputs:
+  keystore-b64:
+    description: The release keystore as base64.
+    required: true
+  password:
+    description: The keystore's password.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Signed release APK
+      shell: bash
+      env:
+        PULT_SIGNING_KEYSTORE_B64: ${{ inputs.keystore-b64 }}
+        PULT_SIGNING_PASSWORD: ${{ inputs.password }}
+      run: |
+        export PULT_SIGNING_KEYSTORE="$RUNNER_TEMP/release.p12"
+        trap 'rm -f "$PULT_SIGNING_KEYSTORE"' EXIT
+        printf '%s' "$PULT_SIGNING_KEYSTORE_B64" | base64 -d > "$PULT_SIGNING_KEYSTORE"
+        make release
