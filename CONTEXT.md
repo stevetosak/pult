@@ -1,10 +1,15 @@
 # pult
 
-Pult is an Android app that runs actions on the Operator's machines with one
-tap and opens a terminal on them, over SSH. Each machine describes its own
-actions.
+Pult is the Operator's control center on the phone. Its first part reaches the
+Operator's machines: it runs actions on them with one tap and opens a terminal
+on them, over SSH, and each machine describes its own actions. More parts
+follow, such as the management of notifications.
 
 ## Language
+
+**Panel**:
+A top-level part of Pult with its own screens, a module behind one interface: Machines first, the management of notifications later.
+_Avoid_: area, module, section, tab
 
 **Operator**:
 The person who owns the machines and the phone, and every decision.
@@ -44,6 +49,14 @@ _Avoid_: trust hash
 **Host key pin**:
 The SSH host key of a Machine that the Operator confirmed on the first connection. A changed key stops the connection.
 
+**Shell**:
+A login shell on a Machine, opened in the Terminal tab. It is not a Run: the history keeps nothing of it.
+_Avoid_: session (for the Shell itself)
+
+**Check**:
+An approval in the browser that a Machine's login waits for, when its Tailscale SSH rule asks for one; the Machine sends its link in a banner.
+_Avoid_: 2FA, challenge
+
 **Secret field**:
 A password field on the phone that sends its text, and Enter, into a terminal Run, and keeps nothing.
 
@@ -55,5 +68,5 @@ _Avoid_: backend
 The thin Go package that gomobile binds, between the Core and the Kotlin screens. It holds no logic that a Go test cannot reach.
 
 **Feature**:
-A tab on a Machine's screen (Actions, Terminal, later Files or Status), a module behind one interface.
-_Avoid_: plugin
+A tab on a Machine's screen (Actions, Terminal, later Files or Status), a module behind one interface; it lives inside the Machines Panel.
+_Avoid_: plugin, Panel
