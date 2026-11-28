@@ -83,3 +83,13 @@ live in one holder for the app's process, given to the Actions Feature in
 `AppContainer`, so a Run goes on when the Machine's screen closes as well as
 its sheet. Values are never checked in Kotlin: the Core's refusal of a value
 carries the Parameter's name, and the form shows it at that field.
+
+## Amendment, 2026-11-28: a debug build allows screenshots
+
+A debug build does not set `FLAG_SECURE` on the terminal and Secret field
+screens; `SecureScreen` reads the app's debuggable flag at run time, so the
+release build cannot lose the block through a build setting. A tester can then
+capture those screens with `adb screencap` while the app is debugged. The cost
+is that terminal output can reach such captures in a debug build; the Secret
+field stays a masked password field. A release build blocks screenshots as
+before.

@@ -3,6 +3,7 @@ package net.tosak.pult.machines
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -68,7 +69,7 @@ fun MachineScreen(
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when (val c = state.connection) {
                 Connection.Connecting -> Column(
                     Modifier.align(Alignment.Center),
@@ -89,7 +90,10 @@ fun MachineScreen(
                     TextButton(onClick = model::connect) { Text("Retry") }
                 }
                 Connection.Connected -> state.machine?.let { machine ->
-                    FeatureTabs(MachineScope(machine, core), features.filter { it.isAvailable(machine) })
+                    val scope = MachineScope(machine, core)
+                    val available = features.filter { it.isAvailable(machine) }
+                    FeatureTabs(scope, available)
+                    available.forEach { it.Overlay(scope) }
                 }
             }
         }

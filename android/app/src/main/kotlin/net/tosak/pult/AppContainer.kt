@@ -12,6 +12,9 @@ import net.tosak.pult.bridge.PultCore
 import net.tosak.pult.machines.MachinesPanel
 import net.tosak.pult.machines.actions.ActionsFeature
 import net.tosak.pult.machines.actions.OutputRuns
+import net.tosak.pult.machines.terminal.EmulatorDisplay
+import net.tosak.pult.machines.terminal.TerminalFeature
+import net.tosak.pult.machines.terminal.Terminals
 
 /**
  * What the app's parts share, made once per process (ADR 0006: own-code
@@ -29,14 +32,17 @@ class AppContainer(context: Context) {
         _banner.value = Banner.parse(machineId, text)
     }
 
-    /** The scope of the work that outlives a screen: the output Runs (ADR 0007). */
+    /** The scope of the work that outlives a screen: the Runs and the Shells (ADR 0007). */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val terminal = TerminalFeature(Terminals(core, appScope, EmulatorDisplay.factory))
 
     val panels: List<Panel> = listOf(
         MachinesPanel(
             core,
             features = listOf(
-                ActionsFeature(OutputRuns(core, appScope)),
+                ActionsFeature(OutputRuns(core, appScope), terminalRuns = terminal),
+                terminal,
             ),
         ),
     )

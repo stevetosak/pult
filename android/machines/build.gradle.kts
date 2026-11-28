@@ -20,6 +20,7 @@ dependencies {
     api(project(":bridge"))
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.termlib)
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
 }

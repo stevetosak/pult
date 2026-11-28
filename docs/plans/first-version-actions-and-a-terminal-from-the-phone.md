@@ -144,7 +144,7 @@ again before it runs.
       host-key` prints the fingerprints to compare with, Tailscale SSH's too.
 - [x] The Actions Feature: groups, the Parameter form, the confirm step, the pin
       dialog for a new or changed Action, the output sheet, the history.
-- [ ] The Terminal Feature: connectbot/termlib, a row of extra keys (Esc, Tab,
+- [x] The Terminal Feature: connectbot/termlib, a row of extra keys (Esc, Tab,
       Ctrl, arrows) and the Secret field; terminal Runs and a shell.
 
 ## Build and install

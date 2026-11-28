@@ -58,7 +58,7 @@ An approval in the browser that a Machine's login waits for, when its Tailscale 
 _Avoid_: 2FA, challenge
 
 **Secret field**:
-A password field on the phone that sends its text, and Enter, into a terminal Run, and keeps nothing.
+A password field on the phone that sends its text, and Enter, into a terminal Run or the Shell, and keeps nothing.
 
 **Core**:
 The Go logic of the app: Machines, SSH sessions, Runs, history and pins. It is built into the app as an Android library.

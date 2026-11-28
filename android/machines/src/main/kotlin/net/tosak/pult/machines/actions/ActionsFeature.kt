@@ -16,8 +16,8 @@ fun interface TerminalRuns {
 
 /**
  * The Actions tab (ADR 0007). [runs] holds the output Runs for the app's whole
- * process; [terminalRuns] opens a terminal Run, or is null until the app has
- * a Terminal Feature.
+ * process; [terminalRuns] opens a terminal Run, and is null in an app
+ * without a Terminal Feature.
  */
 class ActionsFeature(
     private val runs: OutputRuns,
