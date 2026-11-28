@@ -116,11 +116,8 @@ private fun HostKeyDialog(key: HostKey, onTrust: () -> Unit, onCancel: () -> Uni
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("The Machine showed this key for the first time.")
                 KeyText(key)
-                Text(
-                    "To compare, print the fingerprint on the Machine (OpenSSH, then Tailscale SSH):",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                fingerprintCommands(key.algorithm).forEach { Text(it, style = MonoStyle) }
+                Text("To compare, run this on the Machine:", style = MaterialTheme.typography.bodySmall)
+                Text(FINGERPRINT_COMMAND, style = MonoStyle)
             }
         },
         confirmButton = { TextButton(onClick = onTrust) { Text("Trust") } },

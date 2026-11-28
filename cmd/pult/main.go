@@ -13,6 +13,8 @@ const usage = `usage:
   pult list [--json]           list the Actions
   pult run <id> [--param <name>=<value>]... [--params <base64url>] [--expect <pin>]
                                run an Action
+  pult host-key                print the fingerprints of the SSH host keys
+                               (it names the sudo command when one needs root)
 
 The Action file is $XDG_CONFIG_HOME/pult/actions.yaml (default
 ~/.config/pult/actions.yaml).
@@ -43,6 +45,8 @@ func pult(args []string, sys *system) int {
 		return list(args[1:], sys)
 	case "run":
 		return run(args[1:], sys)
+	case "host-key":
+		return hostKey(args[1:], sys)
 	case "help", "-h", "--help":
 		fmt.Fprint(sys.stdout, usage)
 		return exitOK

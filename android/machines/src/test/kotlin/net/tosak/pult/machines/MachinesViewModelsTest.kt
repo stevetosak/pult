@@ -102,17 +102,4 @@ class MachinesViewModelsTest {
         assertTrue(model.state.value.connection is Connection.Failed)
         assertEquals(0, core.connects)
     }
-
-    @Test
-    fun theHintNamesTheKeyFilesOfTheAlgorithm() {
-        assertEquals(
-            listOf(
-                "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub",
-                "sudo ssh-keygen -lf /var/lib/tailscale/ssh/ssh_host_ed25519_key",
-            ),
-            fingerprintCommands("ssh-ed25519"),
-        )
-        assertEquals("ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub", fingerprintCommands("ecdsa-sha2-nistp256").first())
-        assertEquals("ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub", fingerprintCommands("rsa-sha2-512").first())
-    }
 }

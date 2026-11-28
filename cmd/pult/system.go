@@ -27,6 +27,11 @@ type system struct {
 	exec func(c command) error
 	// syntax checks a command with sh -n; name becomes $0.
 	syntax func(run, name string) error
+	// hostKeyDirs are the directories pult host-key reads.
+	hostKeyDirs []string
+	// self is the path of the pult binary, for a command to run with sudo,
+	// which does not search the user's PATH.
+	self string
 }
 
 // command is what pult run replaces itself with.
@@ -47,6 +52,9 @@ func hostSystem() *system {
 		uid:     os.Getuid(),
 		exec:    execCommand,
 		syntax:  shellSyntax,
+
+		hostKeyDirs: hostKeyDirs,
+		self:        selfPath(),
 	}
 }
 
@@ -82,4 +90,12 @@ func shellSyntax(run, name string) error {
 		return err
 	}
 	return nil
+}
+
+// selfPath is the absolute path of the running binary, or "pult".
+func selfPath() string {
+	if p, err := os.Executable(); err == nil {
+		return p
+	}
+	return "pult"
 }
