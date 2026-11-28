@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/stevetosak/pult/action"
 )
 
 func openTemp(t *testing.T) (*Files, string) {
@@ -22,7 +24,7 @@ func exampleMachine() Machine {
 	return Machine{
 		ID: "m1", Name: "laptop", Address: "192.0.2.10:22", User: "operator", Login: "none",
 		HostKey:    &HostKeyPin{Algorithm: "ssh-ed25519", Key: []byte{1, 2, 3}},
-		ActionPins: map[string]string{"keep-awake": "v1-abc"},
+		ActionPins: map[string]ActionPin{"keep-awake": {Pin: "v1-abc", Action: action.Action{ID: "keep-awake", Title: "Keep awake", Run: "keep-awake"}}},
 	}
 }
 
@@ -56,7 +58,7 @@ func TestMachineRoundTripAcrossOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Name != want.Name || got.Address != want.Address || got.HostKey.Algorithm != "ssh-ed25519" ||
-		string(got.HostKey.Key) != string(want.HostKey.Key) || got.ActionPins["keep-awake"] != "v1-abc" {
+		string(got.HostKey.Key) != string(want.HostKey.Key) || got.ActionPins["keep-awake"].Pin != "v1-abc" || got.ActionPins["keep-awake"].Action.Run != "keep-awake" {
 		t.Fatalf("Machine after reopen = %+v; want %+v", got, want)
 	}
 }
@@ -183,5 +185,52 @@ func TestOpenFilesNeedsADirectory(t *testing.T) {
 	}
 	if _, err := OpenFiles(filepath.Join(t.TempDir(), "missing")); err == nil {
 		t.Fatal("OpenFiles accepted a missing directory")
+	}
+}
+
+func TestUpdateRunEndsAnOpenRun(t *testing.T) {
+	f, _ := openTemp(t)
+	open := Run{ID: "r1", MachineID: "m1", ActionID: "a", ExitCode: -1, Open: true}
+	if err := f.AddRun(open); err != nil {
+		t.Fatal(err)
+	}
+	ended := open
+	ended.Open, ended.ExitCode, ended.Duration = false, 3, time.Second
+	if err := f.UpdateRun(ended); err != nil {
+		t.Fatal(err)
+	}
+	runs, _ := f.Runs("m1")
+	if len(runs) != 1 || runs[0].Open || runs[0].ExitCode != 3 || runs[0].Duration != time.Second {
+		t.Fatalf("Runs = %+v; want one ended Run with exit 3", runs)
+	}
+	if err := f.UpdateRun(Run{ID: "gone", MachineID: "m1"}); !errors.Is(err, ErrRunNotFound) {
+		t.Errorf("UpdateRun of an unknown id = %v; want ErrRunNotFound", err)
+	}
+}
+
+func TestCloseOpenRunsEndsOnlyOpenOnes(t *testing.T) {
+	f, dir := openTemp(t)
+	for _, r := range []Run{
+		{ID: "r1", MachineID: "m1", ExitCode: 0},
+		{ID: "r2", MachineID: "m1", ExitCode: -1, Open: true},
+	} {
+		if err := f.AddRun(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := f.CloseOpenRuns("ended with the app")
+	if err != nil || n != 1 {
+		t.Fatalf("CloseOpenRuns = %d, %v; want 1", n, err)
+	}
+	runs, _ := f.Runs("m1")
+	if runs[0].Open || runs[0].Fault != "ended with the app" || runs[1].Fault != "" {
+		t.Fatalf("Runs = %+v", runs)
+	}
+	info, _ := os.Stat(filepath.Join(dir, historyFile))
+	if n, err := f.CloseOpenRuns("again"); err != nil || n != 0 {
+		t.Fatalf("second CloseOpenRuns = %d, %v; want 0", n, err)
+	}
+	if again, _ := os.Stat(filepath.Join(dir, historyFile)); !again.ModTime().Equal(info.ModTime()) {
+		t.Error("CloseOpenRuns with no open Run rewrote the history")
 	}
 }

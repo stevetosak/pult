@@ -318,11 +318,30 @@ func TestCancelStopsARunAndTheHistoryKeepsIt(t *testing.T) {
 	case <-time.After(wait):
 		t.Fatal("the Run did not start")
 	}
+	if runs := f.history(t); len(runs) != 1 || !runs[0].Running || runs[0].ID == "" {
+		t.Errorf("History while the Run goes = %+v, want it running", runs)
+	}
 	call.Cancel()
 	_, err := call.WaitResult()
 	bridged(t, err, CodeStopped)
-	if runs := f.history(t); len(runs) != 1 || runs[0].Fault != core.FaultStopped {
+	if runs := f.history(t); len(runs) != 1 || runs[0].Fault != core.FaultStopped || runs[0].Running {
 		t.Errorf("History = %+v", runs)
+	}
+}
+
+func TestAChangedActionCarriesTheConfirmedOne(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	f.confirm(t, fakepult.KeepAwake)
+	changed := fakepult.KeepAwake
+	changed.Run = "keep-awake --forever"
+	f.machine.SetActions(changed, fakepult.UnlockVault)
+	var listed []machineActionJSON
+	decode(t, must(f.core.Actions(f.id).WaitResult()), &listed)
+	if listed[0].State != core.PinChanged || listed[0].Confirmed == nil || listed[0].Confirmed.Run != fakepult.KeepAwake.Run || listed[0].Action.Run != changed.Run {
+		t.Errorf("changed Action = %+v, want the confirmed Action beside it", listed[0])
+	}
+	if listed[1].State != core.PinNew || listed[1].Confirmed != nil {
+		t.Errorf("new Action = %+v, want no confirmed Action", listed[1])
 	}
 }
 

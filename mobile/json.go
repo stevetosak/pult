@@ -37,15 +37,22 @@ type machineActionJSON struct {
 	Action action.Action `json:"action"`
 	Pin    string        `json:"pin"`
 	State  core.PinState `json:"state"` // confirmed, new or changed
+	// Confirmed is the Action as the Operator confirmed it, for a changed
+	// Action, so that the Pin dialog can show the change as a diff.
+	Confirmed *action.Action `json:"confirmed,omitempty"`
 }
 
 type runJSON struct {
+	ID         string            `json:"id"`
 	ActionID   string            `json:"action"`
 	Params     map[string]string `json:"params,omitempty"`
 	Start      string            `json:"start"` // RFC 3339, UTC
 	DurationMs int64             `json:"durationMs"`
 	ExitCode   int               `json:"exitCode"` // -1 when none arrived
 	Fault      string            `json:"fault,omitempty"`
+	// Running is true while the Run goes on; its duration and exit code then
+	// have no value yet.
+	Running bool `json:"running,omitempty"`
 }
 
 // exitJSON is the result of a command that ended with an exit code.
@@ -71,12 +78,14 @@ func newMachineJSON(m store.Machine) (machineJSON, error) {
 
 func newRunJSON(r store.Run) runJSON {
 	return runJSON{
+		ID:         r.ID,
 		ActionID:   r.ActionID,
 		Params:     r.Params,
 		Start:      r.Start.UTC().Format("2006-01-02T15:04:05.000Z07:00"),
 		DurationMs: r.Duration.Milliseconds(),
 		ExitCode:   r.ExitCode,
 		Fault:      r.Fault,
+		Running:    r.Open,
 	}
 }
 

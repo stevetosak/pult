@@ -178,6 +178,13 @@ func TestActionsShowTheirPinState(t *testing.T) {
 		if a.Pin != action.Pin(a.Action) {
 			t.Errorf("%s: Pin = %s", a.Action.ID, a.Pin)
 		}
+		// Only a changed Action carries the Action as the Operator confirmed it.
+		switch {
+		case a.State == core.PinChanged && (a.Confirmed == nil || action.Pin(*a.Confirmed) != action.Pin(fakepult.KeepAwake)):
+			t.Errorf("%s: Confirmed = %+v, want the Action as confirmed", a.Action.ID, a.Confirmed)
+		case a.State != core.PinChanged && a.Confirmed != nil:
+			t.Errorf("%s (%s): Confirmed = %+v, want nil", a.Action.ID, a.State, a.Confirmed)
+		}
 	}
 	want := map[string]core.PinState{"keep-awake": core.PinChanged, "unlock-vault": core.PinConfirmed, "wait": core.PinNew}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
@@ -362,8 +369,53 @@ func TestStoppedRunIsRecorded(t *testing.T) {
 	if _, err := f.core.Run(ctx, f.id, fakepult.WaitForever, nil, io.Discard, io.Discard); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Run = %v, want context.Canceled", err)
 	}
-	if runs := f.history(t); len(runs) != 1 || runs[0].Fault != core.FaultStopped {
+	if runs := f.history(t); len(runs) != 1 || runs[0].Fault != core.FaultStopped || runs[0].Open {
 		t.Errorf("history = %+v", runs)
+	}
+}
+
+func TestARunIsInTheHistoryWhileItGoes(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	f.confirm(t, fakepult.WaitForever)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		f.core.Run(ctx, f.id, fakepult.WaitForever, nil, io.Discard, io.Discard)
+	}()
+	<-f.machine.Started
+	runs := f.history(t)
+	if len(runs) != 1 || !runs[0].Open || runs[0].ID == "" || runs[0].ExitCode != remote.NoExit {
+		t.Fatalf("history while the Run goes = %+v, want one open Run", runs)
+	}
+	id := runs[0].ID
+	cancel()
+	<-done
+	if runs := f.history(t); len(runs) != 1 || runs[0].Open || runs[0].ID != id {
+		t.Errorf("history after the end = %+v, want the same Run, ended", runs)
+	}
+}
+
+func TestOpenEndsRunsAnEarlierProcessLeftOpen(t *testing.T) {
+	dir := t.TempDir()
+	files, err := store.OpenFiles(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := files.AddRun(store.Run{ID: "r1", MachineID: "m1", ActionID: "wait", ExitCode: remote.NoExit, Open: true}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := core.Open(core.Config{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	runs, err := c.History("m1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 1 || runs[0].Open || runs[0].Fault != core.FaultEndedWithApp {
+		t.Errorf("history after Open = %+v, want the Run ended with the app", runs)
 	}
 }
 

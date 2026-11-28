@@ -32,6 +32,9 @@ type MachineAction struct {
 	Action action.Action
 	Pin    string
 	State  PinState
+	// Confirmed is the Action as the Operator confirmed it, for a changed
+	// Action; nil otherwise.
+	Confirmed *action.Action
 }
 
 // Actions reads the Machine's Listing through `pult list --json`, in the
@@ -61,15 +64,19 @@ func (c *Core) Actions(ctx context.Context, id string) ([]MachineAction, error) 
 	for i, a := range listing.Actions {
 		pin := action.Pin(a)
 		actions[i] = MachineAction{Action: a, Pin: pin, State: pinState(m.ActionPins, a.ID, pin)}
+		if actions[i].State == PinChanged {
+			confirmed := m.ActionPins[a.ID].Action
+			actions[i].Confirmed = &confirmed
+		}
 	}
 	return actions, nil
 }
 
-func pinState(confirmed map[string]string, id, pin string) PinState {
+func pinState(confirmed map[string]store.ActionPin, id, pin string) PinState {
 	switch old, ok := confirmed[id]; {
 	case !ok:
 		return PinNew
-	case old != pin:
+	case old.Pin != pin:
 		return PinChanged
 	}
 	return PinConfirmed
@@ -82,8 +89,8 @@ func (c *Core) ConfirmAction(id string, a action.Action) error {
 	}
 	return c.updateMachine(id, func(m *store.Machine) {
 		if m.ActionPins == nil {
-			m.ActionPins = map[string]string{}
+			m.ActionPins = map[string]store.ActionPin{}
 		}
-		m.ActionPins[a.ID] = action.Pin(a)
+		m.ActionPins[a.ID] = store.ActionPin{Pin: action.Pin(a), Action: a}
 	})
 }
