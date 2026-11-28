@@ -24,6 +24,32 @@ fun interface OutputListener {
     }
 }
 
+/** Receives a terminal's events, on a Go thread, one call at a time. */
+interface TerminalListener {
+    /** The login is done; keys can be written. */
+    fun onOpened()
+
+    /** Output for the terminal component; [data] is valid only during the call. */
+    fun onOutput(data: ByteArray)
+}
+
+/**
+ * A terminal Run or the Shell (ADR 0005). It starts at once; [write] is an
+ * error until [TerminalListener.onOpened]. [await] returns when the process
+ * ends; cancelling its coroutine hangs up.
+ */
+interface TerminalSession {
+    fun write(keys: ByteArray)
+
+    /** Before the terminal is open, sets the size it opens with. */
+    fun resize(rows: Int, cols: Int)
+
+    /** Hangs up, also during the login. */
+    fun hangUp()
+
+    suspend fun await(): Exit
+}
+
 /**
  * The Core for Kotlin (ADR 0005). Every failure is a [PultError]. Screens and
  * their tests depend on this interface; [open] gives the one over the Bridge.
@@ -48,6 +74,19 @@ interface PultCore {
     suspend fun connect(machineId: String)
     suspend fun actions(machineId: String): List<MachineAction>
     suspend fun run(machineId: String, action: MachineAction, values: Map<String, String>, output: OutputListener): Exit
+
+    /** Starts an Action of the Kind terminal; the history keeps the Run, never what is typed. */
+    fun startTerminalRun(
+        machineId: String,
+        action: MachineAction,
+        values: Map<String, String>,
+        rows: Int,
+        cols: Int,
+        listener: TerminalListener,
+    ): TerminalSession
+
+    /** Opens the Machine's login shell; it is not a Run. */
+    fun shell(machineId: String, rows: Int, cols: Int, listener: TerminalListener): TerminalSession
     fun close()
 
     companion object {
@@ -106,12 +145,25 @@ private class BridgeCore(private val core: mobile.Core) : PultCore {
         values: Map<String, String>,
         output: OutputListener,
     ): Exit {
-        val valuesJson = BridgeJson.encodeToString(MapSerializer(String.serializer(), String.serializer()), values)
-        val call = core.run(machineId, action.raw.toString(), valuesJson) { stream, data ->
+        val call = core.run(machineId, action.raw.toString(), encodeValues(values)) { stream, data ->
             output.onOutput(stream.toInt(), data)
         }
         return BridgeJson.decodeFromString(Exit.serializer(), awaitHandle(call::waitResult, call::cancel))
     }
+
+    override fun startTerminalRun(
+        machineId: String,
+        action: MachineAction,
+        values: Map<String, String>,
+        rows: Int,
+        cols: Int,
+        listener: TerminalListener,
+    ): TerminalSession = BridgeTerminal(
+        core.startTerminalRun(machineId, action.raw.toString(), encodeValues(values), rows.toLong(), cols.toLong(), adapt(listener)),
+    )
+
+    override fun shell(machineId: String, rows: Int, cols: Int, listener: TerminalListener): TerminalSession =
+        BridgeTerminal(core.shell(machineId, rows.toLong(), cols.toLong(), adapt(listener)))
 
     override fun close() = runCatching { core.close() }.getOrElse { throw PultError.from(it) }
 
@@ -121,5 +173,28 @@ private class BridgeCore(private val core: mobile.Core) : PultCore {
         } catch (e: Exception) {
             throw PultError.from(e)
         }
+    }
+}
+
+private fun encodeValues(values: Map<String, String>): String =
+    BridgeJson.encodeToString(MapSerializer(String.serializer(), String.serializer()), values)
+
+private fun adapt(listener: TerminalListener) = object : mobile.TerminalOutput {
+    override fun opened() = listener.onOpened()
+    override fun write(data: ByteArray) = listener.onOutput(data)
+}
+
+private class BridgeTerminal(private val terminal: mobile.Terminal) : TerminalSession {
+    override fun write(keys: ByteArray) = bridged { terminal.write(keys) }
+    override fun resize(rows: Int, cols: Int) = bridged { terminal.resize(rows.toLong(), cols.toLong()) }
+    override fun hangUp() = bridged { terminal.close() }
+
+    override suspend fun await(): Exit =
+        BridgeJson.decodeFromString(Exit.serializer(), awaitHandle(terminal::waitResult, cancel = { runCatching { terminal.close() } }))
+
+    private fun bridged(block: () -> Unit) = try {
+        block()
+    } catch (e: Exception) {
+        throw PultError.from(e)
     }
 }

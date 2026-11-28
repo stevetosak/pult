@@ -1,0 +1,97 @@
+package net.tosak.pult.machines.terminal
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import net.tosak.pult.bridge.MachineAction
+import net.tosak.pult.machines.Feature
+import net.tosak.pult.machines.MachineScope
+import net.tosak.pult.machines.actions.TerminalRuns
+
+/**
+ * The Terminal tab with the Machine's Shell, and the full screen of a
+ * terminal Run over the tabs (ADR 0007). [terminals] holds both for the app's
+ * process, so they go on when the tab or the Machine's screen closes; only a
+ * hang-up ends them, and it asks first.
+ */
+class TerminalFeature(private val terminals: Terminals) : Feature, TerminalRuns {
+    override val id = "terminal"
+    override val title = "Terminal"
+    override val icon: ImageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight
+
+    override fun open(machine: MachineScope, action: MachineAction, values: Map<String, String>) {
+        terminals.startRun(machine.machine.id, action, values)
+    }
+
+    @Composable
+    override fun Content(machine: MachineScope) {
+        val open by terminals.open.collectAsStateWithLifecycle()
+        val shell = open.lastOrNull { it.machineId == machine.machine.id && it.kind == TerminalKind.Shell }
+        if (shell == null) {
+            Box(Modifier.fillMaxSize()) {
+                Button(onClick = { terminals.shell(machine.machine.id) }, Modifier.align(Alignment.Center)) {
+                    Text("Open a shell")
+                }
+            }
+            return
+        }
+        Column(Modifier.fillMaxSize()) {
+            Header("Shell") { HangUpButton(shell, "the Shell") { terminals.close(shell) } }
+            TerminalView(shell, endedActions = {
+                TextButton(onClick = {
+                    terminals.close(shell)
+                    terminals.shell(machine.machine.id)
+                }) { Text("Open again") }
+            })
+        }
+    }
+
+    @Composable
+    override fun Overlay(machine: MachineScope) {
+        val open by terminals.open.collectAsStateWithLifecycle()
+        val run = open.lastOrNull { it.machineId == machine.machine.id && it.kind is TerminalKind.Run } ?: return
+        val action = (run.kind as TerminalKind.Run).action.action
+        var askHangUp by remember(run) { mutableStateOf(false) }
+        BackHandler { if (run.running) askHangUp = true else terminals.close(run) }
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                Header(action.title) { HangUpButton(run, action.title) { terminals.close(run) } }
+                TerminalView(run, endedActions = {
+                    TextButton(onClick = { terminals.close(run) }) { Text("Close") }
+                })
+            }
+        }
+        if (askHangUp) {
+            HangUpDialog(action.title, onHangUp = { askHangUp = false; terminals.close(run) }, onCancel = { askHangUp = false })
+        }
+    }
+
+    @Composable
+    private fun Header(title: String, close: @Composable () -> Unit) {
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            close()
+        }
+    }
+}

@@ -20,6 +20,13 @@ interface Feature {
 
     @Composable
     fun Content(machine: MachineScope)
+
+    /**
+     * What the Feature shows over all the tabs while it needs the whole
+     * screen, for example a terminal Run; nothing by default.
+     */
+    @Composable
+    fun Overlay(machine: MachineScope) = Unit
 }
 
 /** What a Feature gets: the Machine, and the Core for its calls. */

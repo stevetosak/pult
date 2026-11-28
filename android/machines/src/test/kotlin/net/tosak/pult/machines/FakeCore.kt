@@ -9,6 +9,9 @@ import net.tosak.pult.bridge.PinState
 import net.tosak.pult.bridge.PultCore
 import net.tosak.pult.bridge.PultError
 import net.tosak.pult.bridge.Run
+import net.tosak.pult.bridge.TerminalListener
+import net.tosak.pult.bridge.TerminalSession
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * A Core in memory for the view models' tests. [connectResult] decides what
@@ -67,7 +70,51 @@ class FakeCore : PultCore {
         runs += action.action.id to values
         return Exit(runResult(output))
     }
+
+    /** The terminals opened, newest last; a test drives each through its listener and end. */
+    val terminals = mutableListOf<FakeTerminal>()
+
+    override fun startTerminalRun(
+        machineId: String,
+        action: MachineAction,
+        values: Map<String, String>,
+        rows: Int,
+        cols: Int,
+        listener: TerminalListener,
+    ): TerminalSession = FakeTerminal(machineId, action.action.id, values, listener).also(terminals::add)
+
+    override fun shell(machineId: String, rows: Int, cols: Int, listener: TerminalListener): TerminalSession =
+        FakeTerminal(machineId, null, emptyMap(), listener).also(terminals::add)
+
     override fun close() {}
+}
+
+/** A terminal of [FakeCore]; [actionId] is null for a Shell. */
+class FakeTerminal(
+    val machineId: String,
+    val actionId: String?,
+    val values: Map<String, String>,
+    val listener: TerminalListener,
+) : TerminalSession {
+    val written = mutableListOf<String>()
+    val sizes = mutableListOf<Pair<Int, Int>>()
+    var hungUp = false
+    val end = CompletableDeferred<Exit>()
+
+    override fun write(keys: ByteArray) {
+        written += keys.toString(Charsets.UTF_8)
+    }
+
+    override fun resize(rows: Int, cols: Int) {
+        sizes += rows to cols
+    }
+
+    override fun hangUp() {
+        hungUp = true
+        end.completeExceptionally(PultError.Stopped("stopped", null))
+    }
+
+    override suspend fun await(): Exit = end.await()
 }
 
 /** Errors as the Bridge sends them, decoded by the real decoder. */

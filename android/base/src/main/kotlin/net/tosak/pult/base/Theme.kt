@@ -70,6 +70,12 @@ private val darkScheme = darkColorScheme(
     onError = Tokens.ink,
 )
 
+/** The terminal's own dark scheme, whatever the system setting (ADR 0006). */
+object TerminalColors {
+    val background: Color = Tokens.ink
+    val foreground: Color = Tokens.paper
+}
+
 /** The colors for states, which Material 3 has no slots for. */
 @Immutable
 data class StateColors(val ok: Color, val warn: Color, val stop: Color)
