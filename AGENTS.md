@@ -16,6 +16,7 @@ action/                 the Action file format: parse, validate, canonical hash,
 cmd/pult/               the machine command: check, list, run
 core/                   the app's Go logic: Machines, SSH sessions, Runs, history, pins
 mobile/                 the Bridge that gomobile binds; thin, JSON in and out, callback interfaces
+internal/               test helpers of the Core and the Bridge: an SSH server, a fake pult
 android/                the Gradle project: Kotlin, Jetpack Compose, Material 3
 docs/adr/               decisions
 docs/plans/             Plans (kalfa reads docs/plans/*.md)
@@ -28,7 +29,9 @@ docs/plans/             Plans (kalfa reads docs/plans/*.md)
   file or computes a pin.
 - The Bridge holds no logic that a Go test cannot reach. Structured values cross
   it as JSON; streams come back through interfaces that Kotlin implements. The
-  Bridge recovers a panic and returns it as an error.
+  Bridge recovers a panic and returns it as an error. Network calls return a
+  handle, errors are JSON with a code, and every Kotlin callback returns an
+  error (ADR 0005).
 - A Parameter reaches a command only as an environment variable. Never build
   command text from a value: the Core sends values to `pult run` only as
   `--params <base64url>` (ADR 0002, amendment).

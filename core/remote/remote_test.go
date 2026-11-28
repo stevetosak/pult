@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stevetosak/pult/core/internal/sshtest"
 	"github.com/stevetosak/pult/core/remote"
+	"github.com/stevetosak/pult/internal/sshtest"
 	"golang.org/x/crypto/ssh"
 )
 

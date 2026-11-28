@@ -119,7 +119,7 @@ func (c *Core) prepareRun(ctx context.Context, id string, a action.Action, value
 	}
 	args, err := action.RunArgs(a, values)
 	if err != nil {
-		return nil, "", err
+		return nil, "", invalid(err)
 	}
 	conn, err := c.conn(ctx, id)
 	if err != nil {

@@ -1,0 +1,435 @@
+package mobile
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stevetosak/pult/action"
+	"github.com/stevetosak/pult/core"
+	"github.com/stevetosak/pult/internal/fakepult"
+	"github.com/stevetosak/pult/internal/sshtest"
+)
+
+const wait = 5 * time.Second
+
+// fixture is a Bridge Core with one Machine whose host key is pinned through
+// the Bridge, as the app does it.
+type fixture struct {
+	core    *Core
+	server  *sshtest.Server
+	machine *fakepult.Machine
+	events  *recorder
+	id      string
+}
+
+func newFixture(t *testing.T, cfg sshtest.Config) *fixture {
+	t.Helper()
+	f := &fixture{machine: fakepult.New(fakepult.KeepAwake, fakepult.UnlockVault, fakepult.WaitForever), events: &recorder{}}
+	cfg.Handler = f.machine.Handle
+	f.server = sshtest.Start(t, cfg)
+	c, err := open(core.Config{Dir: t.TempDir(), Events: eventsAdapter{f.events}, Keepalive: 100 * time.Millisecond, Grace: 100 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	f.core = c
+	var m machineJSON
+	decode(t, must(c.AddMachine("laptop", f.server.Addr(), "operator")), &m)
+	f.id = m.ID
+	_, err = c.Connect(f.id).WaitResult()
+	e := bridged(t, err, CodeUnpinned)
+	if err := c.PinHostKey(f.id, string(mustJSON(t, e.Key))); err != nil {
+		t.Fatalf("PinHostKey: %v", err)
+	}
+	return f
+}
+
+func (f *fixture) confirm(t *testing.T, actions ...action.Action) {
+	t.Helper()
+	for _, a := range actions {
+		if err := f.core.ConfirmAction(f.id, string(mustJSON(t, a))); err != nil {
+			t.Fatalf("ConfirmAction(%s): %v", a.ID, err)
+		}
+	}
+}
+
+func (f *fixture) history(t *testing.T) []runJSON {
+	t.Helper()
+	var runs []runJSON
+	decode(t, must(f.core.History(f.id)), &runs)
+	return runs
+}
+
+// recorder implements the Kotlin interfaces and records what they get.
+type recorder struct {
+	mu      sync.Mutex
+	banners []string
+	out     bytes.Buffer
+	streams []int
+	opened  chan struct{}
+	fail    error // returned by every Write when set
+}
+
+func newRecorder() *recorder { return &recorder{opened: make(chan struct{})} }
+
+func (r *recorder) Banner(machineID, text string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.banners = append(r.banners, text)
+	return nil
+}
+
+func (r *recorder) Write(data []byte) error { return r.write(Stdout, data) }
+
+func (r *recorder) Opened() error {
+	close(r.opened)
+	return nil
+}
+
+func (r *recorder) write(stream int, data []byte) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.fail != nil {
+		return r.fail
+	}
+	r.out.Write(data)
+	r.streams = append(r.streams, stream)
+	return nil
+}
+
+func (r *recorder) output() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.out.String()
+}
+
+func (r *recorder) seenBanners() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.banners...)
+}
+
+// streamOutput is a recorder seen as an Output.
+type streamOutput struct{ *recorder }
+
+func (s streamOutput) Write(stream int, data []byte) error { return s.write(stream, data) }
+
+func must(text string, err error) string {
+	if err != nil {
+		panic(err)
+	}
+	return text
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func decode(t *testing.T, text string, v any) {
+	t.Helper()
+	if err := json.Unmarshal([]byte(text), v); err != nil {
+		t.Fatalf("decode %q: %v", text, err)
+	}
+}
+
+// bridged reads an error as Kotlin does and checks its code.
+func bridged(t *testing.T, err error, code string) bridgeError {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("no error, want code %s", code)
+	}
+	var e bridgeError
+	if jerr := json.Unmarshal([]byte(err.Error()), &e); jerr != nil {
+		t.Fatalf("error text %q is not JSON: %v", err, jerr)
+	}
+	if e.Code != code {
+		t.Fatalf("error = %s, want code %s", err, code)
+	}
+	return e
+}
+
+func waitFor(t *testing.T, ch <-chan struct{}, what string) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(wait):
+		t.Fatalf("no %s within %s", what, wait)
+	}
+}
+
+func TestPinFlowThroughTheBridge(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	if _, err := f.core.Connect(f.id).WaitResult(); err != nil {
+		t.Fatalf("Connect after the pin: %v", err)
+	}
+	var machines []machineJSON
+	decode(t, must(f.core.Machines()), &machines)
+	if len(machines) != 1 || machines[0].HostKey == nil || !strings.HasPrefix(machines[0].HostKey.Fingerprint, "SHA256:") || machines[0].HostKey.Algorithm != "ssh-ed25519" {
+		t.Errorf("Machines = %+v, want one with an ssh-ed25519 pin", machines)
+	}
+}
+
+func TestPinHostKeyRefusesAKeyKotlinChanged(t *testing.T) {
+	server := sshtest.Start(t, sshtest.Config{})
+	c, err := open(core.Config{Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	var m machineJSON
+	decode(t, must(c.AddMachine("laptop", server.Addr(), "operator")), &m)
+	_, err = c.Connect(m.ID).WaitResult()
+	key := *bridged(t, err, CodeUnpinned).Key
+
+	other := key
+	other.Fingerprint = "SHA256:AAAA"
+	extra := strings.Replace(string(mustJSON(t, key)), "{", `{"note":"x",`, 1)
+	for name, text := range map[string]string{
+		"another fingerprint": string(mustJSON(t, other)),
+		"an unknown field":    extra,
+		"not JSON":            "ssh-ed25519",
+	} {
+		t.Run(name, func(t *testing.T) { bridged(t, c.PinHostKey(m.ID, text), CodeInvalid) })
+	}
+	if err := c.PinHostKey(m.ID, string(mustJSON(t, key))); err != nil {
+		t.Fatalf("PinHostKey with the key as given: %v", err)
+	}
+}
+
+func TestChangedHostKeyCarriesBothKeys(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	other := sshtest.Start(t, sshtest.Config{HostKeys: sshtest.NewHostKeys(t), Handler: f.machine.Handle})
+	var machines []machineJSON
+	decode(t, must(f.core.Machines()), &machines)
+	var m machineJSON
+	decode(t, must(f.core.AddMachine("laptop", other.Addr(), "operator")), &m)
+	if err := f.core.PinHostKey(m.ID, string(mustJSON(t, machines[0].HostKey))); err != nil {
+		t.Fatal(err)
+	}
+	_, err := f.core.Actions(m.ID).WaitResult()
+	e := bridged(t, err, CodeHostKeyChanged)
+	if e.Pinned == nil || e.Key == nil || e.Pinned.Fingerprint != machines[0].HostKey.Fingerprint || e.Key.Fingerprint == e.Pinned.Fingerprint {
+		t.Errorf("hostKeyChanged = %+v", e)
+	}
+}
+
+func TestActionsConfirmRunAndHistory(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	text, err := f.core.Actions(f.id).WaitResult()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Kotlin keeps each "action" object as it came and passes it back.
+	var listed []struct {
+		Action json.RawMessage `json:"action"`
+		Pin    string          `json:"pin"`
+		State  string          `json:"state"`
+	}
+	decode(t, text, &listed)
+	if len(listed) != 3 || listed[0].State != "new" || listed[0].Pin != action.Pin(fakepult.KeepAwake) {
+		t.Fatalf("Actions = %s", text)
+	}
+	keepAwake := string(listed[0].Action)
+	if err := f.core.ConfirmAction(f.id, keepAwake); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, must(f.core.Actions(f.id).WaitResult()), &listed)
+	if listed[0].State != "confirmed" {
+		t.Errorf("state after ConfirmAction = %s", listed[0].State)
+	}
+
+	out := newRecorder()
+	result, err := f.core.Run(f.id, keepAwake, `{"hours":"3"}`, streamOutput{out}).WaitResult()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result != `{"exitCode":0}` || out.output() != "awake for 3 hours\n" {
+		t.Errorf("Run = %s, output %q", result, out.output())
+	}
+	runs := f.history(t)
+	if len(runs) != 1 || runs[0].ActionID != "keep-awake" || runs[0].Params["hours"] != "3" || runs[0].ExitCode != 0 || runs[0].Start == "" {
+		t.Errorf("History = %+v", runs)
+	}
+}
+
+func TestRunErrorsHaveTheirCodes(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	keepAwake := string(mustJSON(t, fakepult.KeepAwake))
+	unlockVault := string(mustJSON(t, fakepult.UnlockVault))
+
+	_, err := f.core.Run(f.id, keepAwake, "", nil).WaitResult()
+	bridged(t, err, CodeNotConfirmed)
+
+	f.confirm(t, fakepult.KeepAwake, fakepult.UnlockVault)
+	_, err = f.core.Run(f.id, unlockVault, "", nil).WaitResult()
+	bridged(t, err, CodeWrongKind)
+	_, err = f.core.Run(f.id, keepAwake, `{"hours":"$(reboot)"}`, nil).WaitResult()
+	bridged(t, err, CodeInvalid)
+	_, err = f.core.Run(f.id, keepAwake, `{"hours":"3"} {}`, nil).WaitResult()
+	bridged(t, err, CodeInvalid)
+	_, err = f.core.Run(f.id, `{"id":"keep-awake","extra":1}`, "", nil).WaitResult()
+	bridged(t, err, CodeInvalid)
+	_, err = f.core.Run("0000000000000000", keepAwake, "", nil).WaitResult()
+	bridged(t, err, CodeNotFound)
+	bridged(t, f.core.ConfirmAction(f.id, `{"id":"Not An Id","title":"x","run":"x"}`), CodeInvalid)
+	_, err = f.core.AddMachine(" ", "laptop", "operator")
+	bridged(t, err, CodeInvalid)
+
+	if got := f.machine.Received(); len(got) != 0 {
+		t.Errorf("the Machine received %q", got)
+	}
+}
+
+func TestCancelStopsAHeldLogin(t *testing.T) {
+	hold := make(chan struct{})
+	defer close(hold)
+	f := newFixture(t, sshtest.Config{Banner: "check at https://example.com/a\n", Hold: hold})
+	call := f.core.Actions(f.id)
+	deadline := time.Now().Add(wait)
+	for len(f.events.seenBanners()) == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := f.events.seenBanners(); len(got) != 1 || got[0] != "check at https://example.com/a\n" {
+		t.Fatalf("banners = %q", got)
+	}
+	call.Cancel()
+	_, err := call.WaitResult()
+	bridged(t, err, CodeStopped)
+}
+
+func TestCancelStopsARunAndTheHistoryKeepsIt(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	f.confirm(t, fakepult.WaitForever)
+	call := f.core.Run(f.id, string(mustJSON(t, fakepult.WaitForever)), "", nil)
+	select {
+	case <-f.machine.Started:
+	case <-time.After(wait):
+		t.Fatal("the Run did not start")
+	}
+	call.Cancel()
+	_, err := call.WaitResult()
+	bridged(t, err, CodeStopped)
+	if runs := f.history(t); len(runs) != 1 || runs[0].Fault != core.FaultStopped {
+		t.Errorf("History = %+v", runs)
+	}
+}
+
+func TestLostConnectionHasItsCode(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	f.confirm(t, fakepult.WaitForever)
+	call := f.core.Run(f.id, string(mustJSON(t, fakepult.WaitForever)), "", nil)
+	<-f.machine.Started
+	f.server.Drop()
+	_, err := call.WaitResult()
+	bridged(t, err, CodeConnectionLost)
+}
+
+func TestTerminalRunThroughTheBridge(t *testing.T) {
+	hold := make(chan struct{})
+	f := newFixture(t, sshtest.Config{Hold: hold})
+	f.confirm(t, fakepult.UnlockVault)
+	out := newRecorder()
+	term := f.core.StartTerminalRun(f.id, string(mustJSON(t, fakepult.UnlockVault)), "", 24, 80, out)
+
+	bridged(t, term.Write([]byte("early\n")), CodeInvalid) // the login is held
+	if err := term.Resize(30, 100); err != nil {
+		t.Fatalf("Resize before Opened: %v", err)
+	}
+	close(hold)
+	waitFor(t, out.opened, "Opened")
+
+	keys := []byte("secret\n")
+	if err := term.Write(keys); err != nil {
+		t.Fatal(err)
+	}
+	result, err := term.WaitResult()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result != `{"exitCode":0}` || !strings.Contains(out.output(), "unlocked") {
+		t.Errorf("WaitResult = %s, output %q", result, out.output())
+	}
+	runs := f.history(t)
+	if len(runs) != 1 || runs[0].ActionID != "unlock-vault" {
+		t.Fatalf("History = %+v", runs)
+	}
+	if strings.Contains(fmt.Sprint(runs), "secret") {
+		t.Errorf("the history holds terminal input: %+v", runs)
+	}
+}
+
+func TestTerminalCloseStopsAHeldLogin(t *testing.T) {
+	hold := make(chan struct{})
+	defer close(hold)
+	f := newFixture(t, sshtest.Config{Hold: hold})
+	term := f.core.Shell(f.id, 24, 80, newRecorder())
+	if err := term.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, err := term.WaitResult()
+	bridged(t, err, CodeStopped)
+}
+
+func TestShellOpensAndIsNotARun(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	out := newRecorder()
+	term := f.core.Shell(f.id, 24, 80, out)
+	waitFor(t, out.opened, "Opened")
+	if _, err := term.WaitResult(); err != nil { // the fake Machine has no shell: exit 127
+		t.Fatal(err)
+	}
+	if runs := f.history(t); len(runs) != 0 {
+		t.Errorf("History = %+v, want none", runs)
+	}
+}
+
+func TestFailingOutputCallbackEndsTheRunWithAnError(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	f.confirm(t, fakepult.KeepAwake)
+	out := newRecorder()
+	out.fail = errors.New("the screen is gone")
+	_, err := f.core.Run(f.id, string(mustJSON(t, fakepult.KeepAwake)), "", streamOutput{out}).WaitResult()
+	e := bridged(t, err, CodeInternal)
+	if !strings.Contains(e.Message, "the screen is gone") {
+		t.Errorf("message = %q", e.Message)
+	}
+}
+
+func TestPanicBecomesAnError(t *testing.T) {
+	err := guard(func() error { panic("broken") })
+	e := bridged(t, err, CodePanic)
+	if e.Message != "broken" || !strings.Contains(e.Detail, "goroutine") {
+		t.Errorf("panic error = %+v", e)
+	}
+	call := startCall(func(ctx context.Context) (any, error) { panic("in a goroutine") })
+	_, err = call.WaitResult()
+	bridged(t, err, CodePanic)
+}
+
+func TestHandlesKotlinMadeItselfAreRefused(t *testing.T) {
+	var c Core
+	_, err := c.Machines()
+	bridged(t, err, CodeInvalid)
+	_, err = c.Connect("x").WaitResult()
+	bridged(t, err, CodeInvalid)
+	_, err = (&Call{}).WaitResult()
+	bridged(t, err, CodeInvalid)
+	var term Terminal
+	bridged(t, term.Write([]byte("x")), CodeInvalid)
+	bridged(t, term.Close(), CodeInvalid)
+	_, err = term.WaitResult()
+	bridged(t, err, CodeInvalid)
+	(&Call{}).Cancel() // does nothing
+}

@@ -112,7 +112,7 @@ streams its output, and runs unlock-vault in a terminal session.
       terminal with resize; banners shown as they arrive, with no time limit
       on a login held for a check), Runs with their history, Action pins, and
       the `pult run` command with the values encoded (ADR 0002 amendments).
-- [ ] Bridge: decide its API (JSON values, callback interfaces for output and
+- [x] Bridge: decide its API (JSON values, callback interfaces for output and
       terminal bytes, errors), then build it with a panic guard and tests.
 
 ## The Android app
