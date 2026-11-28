@@ -72,3 +72,23 @@ toolchain-check` compares what is installed with the pins and prints the
 install command for each difference. CI runs both on an empty SDK, then
 `make test` and `make app`
 ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+
+## The release key
+
+A release APK is signed with the Operator's release key: an RSA 4096 key with
+the alias `pult` in a PKCS12 keystore, valid until 2054. Android installs an
+update only when it is signed with the same key, so the key lives as long as
+the app. The Operator keeps it in the password manager, the keystore and its
+password in two items; CI gets them from the repository secrets
+`PULT_SIGNING_KEYSTORE_B64` (the keystore as base64) and
+`PULT_SIGNING_PASSWORD`.
+
+`make release` builds the signed APK when `PULT_SIGNING_KEYSTORE` names the
+keystore file and `PULT_SIGNING_PASSWORD` holds its password; without them the
+release build is unsigned. It runs Gradle without the configuration cache, so
+the password is never written into it, and then
+[scripts/apk-verify.sh](scripts/apk-verify.sh) checks that the APK's only
+signer is the certificate in [release-cert.sha256](release-cert.sha256). That
+digest is public: `apksigner verify --print-certs` shows it for any APK, so a
+downloaded APK can be checked against it the same way. On master, CI runs
+`make release` and keeps the APK as an artifact.

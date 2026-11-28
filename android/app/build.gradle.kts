@@ -20,6 +20,25 @@ android {
     buildFeatures {
         compose = true
     }
+    // The release key comes from the environment: CI decodes it from its
+    // secrets. Without PULT_SIGNING_KEYSTORE the release build is unsigned. A
+    // signed build runs with --no-configuration-cache, so the password is
+    // never written into the cache.
+    val keystore = providers.environmentVariable("PULT_SIGNING_KEYSTORE").orNull
+    if (keystore != null) {
+        val password = providers.environmentVariable("PULT_SIGNING_PASSWORD").get()
+        signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = password
+            keyAlias = "pult"
+            keyPassword = password
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
 }
 
 dependencies {

@@ -52,3 +52,24 @@ jobs:
 
       - name: Bind the Core, build the app and run its unit tests
         run: make app
+
+      # On master only: the release APK, signed with the release key from the
+      # repository's secrets and checked against release-cert.sha256. The
+      # keystore is decoded into the runner's temp folder and removed after.
+      - name: Signed release APK
+        if: github.event_name == 'push'
+        env:
+          PULT_SIGNING_KEYSTORE_B64: ${{ secrets.PULT_SIGNING_KEYSTORE_B64 }}
+          PULT_SIGNING_PASSWORD: ${{ secrets.PULT_SIGNING_PASSWORD }}
+        run: |
+          export PULT_SIGNING_KEYSTORE="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$PULT_SIGNING_KEYSTORE"' EXIT
+          printf '%s' "$PULT_SIGNING_KEYSTORE_B64" | base64 -d > "$PULT_SIGNING_KEYSTORE"
+          make release
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push'
+        with:
+          name: pult-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
