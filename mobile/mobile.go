@@ -179,7 +179,7 @@ func (c *Core) Actions(id string) *Call {
 		}
 		out := make([]machineActionJSON, len(actions))
 		for i, a := range actions {
-			out[i] = machineActionJSON{Action: a.Action, Pin: a.Pin, State: a.State}
+			out[i] = machineActionJSON{Action: a.Action, Pin: a.Pin, State: a.State, Confirmed: a.Confirmed}
 		}
 		return out, nil
 	})

@@ -59,6 +59,11 @@ func Open(cfg Config) (*Core, error) {
 	if err != nil {
 		return nil, err
 	}
+	// No Run of an earlier process can still go on: the process that ran it
+	// has ended, and its connection with it.
+	if _, err := files.CloseOpenRuns(FaultEndedWithApp); err != nil {
+		return nil, err
+	}
 	return &Core{
 		store:     files,
 		events:    cfg.Events,

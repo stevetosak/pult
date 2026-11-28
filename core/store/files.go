@@ -109,15 +109,56 @@ func (f *Files) DeleteMachine(id string) error {
 }
 
 func (f *Files) AddRun(r Run) error {
+	return f.editHistory(func(doc *historyDoc) (bool, error) {
+		doc.Runs = append(doc.Runs, r)
+		if over := len(doc.Runs) - f.maxRuns; over > 0 {
+			doc.Runs = slices.Delete(doc.Runs, 0, over)
+		}
+		return true, nil
+	})
+}
+
+func (f *Files) UpdateRun(r Run) error {
+	return f.editHistory(func(doc *historyDoc) (bool, error) {
+		i := slices.IndexFunc(doc.Runs, func(x Run) bool { return x.ID == r.ID })
+		if r.ID == "" || i < 0 {
+			return false, fmt.Errorf("%w: %q", ErrRunNotFound, r.ID)
+		}
+		doc.Runs[i] = r
+		return true, nil
+	})
+}
+
+func (f *Files) CloseOpenRuns(fault string) (int, error) {
+	closed := 0
+	err := f.editHistory(func(doc *historyDoc) (bool, error) {
+		for i := range doc.Runs {
+			if doc.Runs[i].Open {
+				doc.Runs[i].Open = false
+				doc.Runs[i].Fault = fault
+				closed++
+			}
+		}
+		return closed > 0, nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return closed, nil
+}
+
+// editHistory reads the history, changes it and writes it back when change
+// reports a change.
+func (f *Files) editHistory(change func(*historyDoc) (bool, error)) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	doc := historyDoc{Version: fileVersion}
 	if err := f.read(historyFile, &doc); err != nil {
 		return err
 	}
-	doc.Runs = append(doc.Runs, r)
-	if over := len(doc.Runs) - f.maxRuns; over > 0 {
-		doc.Runs = slices.Delete(doc.Runs, 0, over)
+	changed, err := change(&doc)
+	if err != nil || !changed {
+		return err
 	}
 	return f.write(historyFile, doc)
 }

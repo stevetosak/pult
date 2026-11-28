@@ -25,6 +25,9 @@ var (
 const (
 	FaultStopped        = "stopped by the Operator"
 	FaultConnectionLost = "connection lost"
+	// FaultEndedWithApp ends a Run that an earlier process of the app left
+	// open: Android stopped the app while the Run went on.
+	FaultEndedWithApp = "ended with the app"
 )
 
 // Run runs an Action of the Kind output and streams its output. The Machine's
@@ -35,9 +38,9 @@ func (c *Core) Run(ctx context.Context, id string, a action.Action, values map[s
 	if err != nil {
 		return remote.NoExit, err
 	}
-	start := time.Now()
+	run := c.startRun(id, a, values)
 	code, err := conn.Command(ctx, command, stdout, stderr)
-	c.record(id, a, values, start, code, err)
+	c.endRun(run, code, err)
 	return code, err
 }
 
@@ -57,17 +60,17 @@ func (c *Core) StartTerminalRun(ctx context.Context, id string, a action.Action,
 	if err != nil {
 		return nil, err
 	}
-	start := time.Now()
+	record := c.startRun(id, a, values)
 	terminal, err := conn.Terminal(command, size, output)
 	if err != nil {
-		c.record(id, a, values, start, remote.NoExit, err)
+		c.endRun(record, remote.NoExit, err)
 		return nil, err
 	}
 	run := &TerminalRun{terminal: terminal, ended: make(chan struct{})}
 	go func() {
 		defer close(run.ended)
 		run.code, run.err = terminal.Wait()
-		c.record(id, a, values, start, run.code, run.err)
+		c.endRun(record, run.code, run.err)
 	}()
 	return run, nil
 }
@@ -114,7 +117,7 @@ func (c *Core) prepareRun(ctx context.Context, id string, a action.Action, value
 	if err != nil {
 		return nil, "", err
 	}
-	if m.ActionPins[a.ID] != action.Pin(a) {
+	if m.ActionPins[a.ID].Pin != action.Pin(a) {
 		return nil, "", fmt.Errorf("%w: %s", ErrNotConfirmed, a.ID)
 	}
 	args, err := action.RunArgs(a, values)
@@ -128,18 +131,31 @@ func (c *Core) prepareRun(ctx context.Context, id string, a action.Action, value
 	return conn, "pult " + strings.Join(args, " "), nil
 }
 
-// record adds a Run to the history. A Run the history cannot keep is still a
-// Run that happened, so the store's fault does not change its result.
-func (c *Core) record(id string, a action.Action, values map[string]string, start time.Time, code int, err error) {
-	_ = c.store.AddRun(store.Run{
+// startRun writes a Run to the history as open before its command starts, so
+// a Run that the app's end stops is still in the history. A Run the history
+// cannot keep is still a Run that happens, so the store's fault does not stop
+// it or change its result.
+func (c *Core) startRun(id string, a action.Action, values map[string]string) store.Run {
+	run := store.Run{
+		ID:        newID(),
 		MachineID: id,
 		ActionID:  a.ID,
 		Params:    values,
-		Start:     start,
-		Duration:  time.Since(start),
-		ExitCode:  code,
-		Fault:     fault(err),
-	})
+		Start:     time.Now(),
+		ExitCode:  remote.NoExit,
+		Open:      true,
+	}
+	_ = c.store.AddRun(run)
+	return run
+}
+
+// endRun writes the end of a Run that startRun wrote.
+func (c *Core) endRun(run store.Run, code int, err error) {
+	run.Duration = time.Since(run.Start)
+	run.ExitCode = code
+	run.Fault = fault(err)
+	run.Open = false
+	_ = c.store.UpdateRun(run)
 }
 
 func fault(err error) string {

@@ -288,7 +288,10 @@ func (c *cli) history(ref string) error {
 	}
 	for _, r := range runs {
 		end := fmt.Sprintf("exit %d", r.ExitCode)
-		if r.Fault != "" {
+		switch {
+		case r.Open:
+			end = "running"
+		case r.Fault != "":
 			end += ", " + r.Fault
 		}
 		fmt.Printf("%s  %-20s %-8s %s  %v\n", r.Start.Local().Format(time.DateTime), r.ActionID,
