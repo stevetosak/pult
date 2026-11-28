@@ -92,6 +92,11 @@ actions:
 **An `output` Run has no terminal and no input.** Its input is `/dev/null`, so a
 command that prompts fails at once instead of waiting, and the app shows its
 output and exit code. A `terminal` Run gets the SSH session's terminal.
+Tailscale SSH opens that terminal as root and gives it to the user only for a
+login shell, so a command of a `terminal` Run can use the terminal it was
+started with but cannot open it again by its name. A program that does (rbw's
+pinentry, for one) runs under `script -qec '…' /dev/null`, which gives it a
+new terminal that the user owns.
 
 **A Run ends with its connection; a command that must outlive it detaches
 itself.** When the session closes, the command gets SIGHUP, and the app's Stop

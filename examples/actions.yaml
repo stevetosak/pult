@@ -21,10 +21,12 @@ actions:
         options: [personal, work]
         default: personal
     # Without DBUS_SESSION_BUS_ADDRESS, pinentry asks in this terminal and not
-    # on the Machine's own screen.
+    # on the Machine's own screen. pinentry opens the terminal again by its
+    # name, and Tailscale SSH leaves the terminal of a command owned by root,
+    # so script gives rbw a terminal that the user owns.
     run: |
       case $PULT_VAULT in personal) unset RBW_PROFILE ;; *) export RBW_PROFILE="$PULT_VAULT" ;; esac
-      exec env -u DBUS_SESSION_BUS_ADDRESS rbw unlock
+      exec script -qec 'env -u DBUS_SESSION_BUS_ADDRESS rbw unlock' /dev/null
 
   - id: vault-status
     title: Vault status
