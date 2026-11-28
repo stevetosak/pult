@@ -107,7 +107,7 @@ streams its output, and runs unlock-vault in a terminal session.
       takes the newest NDK and the first gobind on the `PATH`, and binds the
       Bridge (`mobile/`, for now only the Core's version) for arm64 and amd64
       with 16 KB aligned libraries. The JDK is the system's and is not pinned.
-- [ ] Core: the Machine store, host key pins (the Core sets the algorithm),
+- [x] Core: the Machine store, host key pins (the Core sets the algorithm),
       SSH sessions (a command with its output streams and exit code; a
       terminal with resize; banners shown as they arrive, with no time limit
       on a login held for a check), Runs with their history, Action pins, and

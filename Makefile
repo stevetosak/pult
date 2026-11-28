@@ -13,7 +13,7 @@ CORE_AAR := build/core.aar
 CORE_TARGETS := android/arm64,android/amd64
 CORE_VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: build install test toolchain-check bind
+.PHONY: build install test toolchain-check bind corecli-android
 
 build:
 	go build -trimpath -o bin/pult ./cmd/pult
@@ -27,6 +27,11 @@ install: build
 test:
 	go vet ./...
 	go test ./...
+
+# corecli, the Core's test client, for the phone (arm64); it runs through
+# adb and is never installed on a Machine.
+corecli-android:
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o bin/corecli-arm64 ./cmd/corecli
 
 toolchain-check:
 	sh scripts/toolchain-check.sh

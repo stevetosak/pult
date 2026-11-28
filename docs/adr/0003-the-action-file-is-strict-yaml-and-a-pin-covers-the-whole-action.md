@@ -64,8 +64,9 @@ actions:
     run: |
       what=sleep:idle
       if [ "$PULT_LID" = true ]; then what="$what:handle-lid-switch"; fi
-      setsid -f systemd-inhibit --what="$what" --who=pult --why="Pult keep-awake" \
-        sleep "${PULT_HOURS}h" >/dev/null 2>&1
+      systemd-run --user --quiet --collect --unit=pult-keep-awake \
+        systemd-inhibit --what="$what" --who=pult --why="Pult keep-awake" \
+        sleep "${PULT_HOURS}h"
 ```
 
 ## The Action
@@ -91,15 +92,26 @@ actions:
 **An `output` Run has no terminal and no input.** Its input is `/dev/null`, so a
 command that prompts fails at once instead of waiting, and the app shows its
 output and exit code. A `terminal` Run gets the SSH session's terminal.
+Tailscale SSH opens that terminal as root and gives it to the user only for a
+login shell, so a command of a `terminal` Run can use the terminal it was
+started with but cannot open it again by its name. A program that does (rbw's
+pinentry, for one) runs under `script -qec '…' /dev/null`, which gives it a
+new terminal that the user owns. A Tailscale SSH command also gets no
+`XDG_RUNTIME_DIR`, so a program that finds its agent through it (rbw puts its
+socket under `/tmp` without it) sets it to `/run/user/$(id -u)` first, or it
+starts a second agent beside the desktop's.
 
 **A Run ends with its connection; a command that must outlive it detaches
 itself.** When the session closes, the command gets SIGHUP, and the app's Stop
 closes the session. Keep-awake and a Claude Code Remote Control session must
-outlive the phone's connection, so their commands detach (`setsid -f`, a
-terminal workspace tab). The detach stays inside the SSH session's login
-session: a sleep inhibitor needs an active session under logind's polkit rule
-(`inhibit-block-sleep` allows `active`, not `any`), and Ubuntu's logind keeps a
-session's processes after the logout (`KillUserProcesses=no`).
+outlive the phone's connection, so their commands detach (a transient unit of
+the user's systemd manager, a terminal workspace tab). Keep-awake cannot hold
+its inhibitor from the SSH session itself: Tailscale SSH opens a remote logind
+session, polkit judges a remote session by the `any` value, and
+`inhibit-block-sleep` allows `active` but not `any`. Started through
+`systemd-run --user`, the inhibitor belongs to no session, and polkit judges it
+by the user's local desktop session, so it works while that session is logged
+in and active (found from the phone on 2026-11-27).
 
 **`pult check` runs `sh -n` on each `run`:** the syntax check of the shell that
 runs it, so a broken command is found on the Machine before the phone tries it.
