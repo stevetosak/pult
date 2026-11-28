@@ -22,7 +22,7 @@ jobs:
     env:
       # An empty SDK, so the run installs only what toolchain.env pins and
       # never uses the runner's own packages.
-      ANDROID_HOME: ${{ github.workspace }}/../android-sdk
+      ANDROID_HOME: ${{ runner.temp }}/android-sdk
       ANDROID_SDK_ROOT: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
