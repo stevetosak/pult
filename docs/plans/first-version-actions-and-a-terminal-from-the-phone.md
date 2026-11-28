@@ -140,7 +140,8 @@ again before it runs.
       wrapper, the Panel host, the fingerprint lock (BiometricPrompt, one
       minute of grace), and screenshots blocked on the terminal and Secret
       field screens (`FLAG_SECURE`).
-- [ ] Machines: the list, adding a Machine, the host key confirmation.
+- [x] Machines: the list, adding a Machine, the host key confirmation; `pult
+      host-key` prints the fingerprints to compare with, Tailscale SSH's too.
 - [ ] The Actions Feature: groups, the Parameter form, the confirm step, the pin
       dialog for a new or changed Action, the output sheet, the history.
 - [ ] The Terminal Feature: connectbot/termlib, a row of extra keys (Esc, Tab,
