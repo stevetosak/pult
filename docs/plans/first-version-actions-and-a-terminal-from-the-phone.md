@@ -134,7 +134,7 @@ again before it runs.
       diff, and write a Run when it starts and complete it when it ends, so a
       Run the app's end stopped reads "ended with the app"; the Bridge returns
       both (ADR 0007).
-- [ ] The Gradle project at pinned versions with the modules `:app`, `:base`,
+- [x] The Gradle project at pinned versions with the modules `:app`, `:base`,
       `:bridge` and `:machines` (ADR 0006): Kotlin, Compose, Material 3, the
       tosak theme with its bundled fonts, the Core's library with its Kotlin
       wrapper, the Panel host, the fingerprint lock (BiometricPrompt, one

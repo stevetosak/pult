@@ -10,10 +10,12 @@ include toolchain.env
 ANDROID_HOME ?= $(HOME)/Android/Sdk
 export ANDROID_HOME ANDROID_CMDLINE_TOOLS ANDROID_PLATFORM ANDROID_NDK ANDROID_MIN_API
 CORE_AAR := build/core.aar
+# The app's Gradle build reads the Core from this local Maven folder.
+CORE_M2_AAR := build/m2/pult/core/dev/core-dev.aar
 CORE_TARGETS := android/arm64,android/amd64
 CORE_VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: build install test toolchain-check bind corecli-android
+.PHONY: build install test toolchain-check bind corecli-android app
 
 build:
 	go build -trimpath -o bin/pult ./cmd/pult
@@ -46,3 +48,8 @@ bind: toolchain-check
 		go tool gomobile bind -target=$(CORE_TARGETS) -androidapi $(ANDROID_MIN_API) -trimpath \
 		-ldflags "-X github.com/stevetosak/pult/core.version=$(CORE_VERSION)" \
 		-o $(CORE_AAR) ./mobile
+	install -D -m 0644 $(CORE_AAR) $(CORE_M2_AAR)
+
+# app binds the Core, then builds the debug app and runs its unit tests.
+app: bind
+	cd android && ./gradlew assembleDebug testDebugUnitTest
