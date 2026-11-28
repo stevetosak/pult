@@ -25,6 +25,7 @@ actions:
     # name, and Tailscale SSH leaves the terminal of a command owned by root,
     # so script gives rbw a terminal that the user owns.
     run: |
+      export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
       case $PULT_VAULT in personal) unset RBW_PROFILE ;; *) export RBW_PROFILE="$PULT_VAULT" ;; esac
       exec script -qec 'env -u DBUS_SESSION_BUS_ADDRESS rbw unlock' /dev/null
 
@@ -33,6 +34,7 @@ actions:
     group: Vault
     params: [*vault]
     run: |
+      export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
       case $PULT_VAULT in personal) unset RBW_PROFILE ;; *) export RBW_PROFILE="$PULT_VAULT" ;; esac
       if rbw unlocked; then echo unlocked; else echo locked; exit 1; fi
 
@@ -41,6 +43,7 @@ actions:
     group: Vault
     params: [*vault]
     run: |
+      export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
       case $PULT_VAULT in personal) unset RBW_PROFILE ;; *) export RBW_PROFILE="$PULT_VAULT" ;; esac
       rbw lock && echo locked
 

@@ -96,7 +96,10 @@ Tailscale SSH opens that terminal as root and gives it to the user only for a
 login shell, so a command of a `terminal` Run can use the terminal it was
 started with but cannot open it again by its name. A program that does (rbw's
 pinentry, for one) runs under `script -qec '…' /dev/null`, which gives it a
-new terminal that the user owns.
+new terminal that the user owns. A Tailscale SSH command also gets no
+`XDG_RUNTIME_DIR`, so a program that finds its agent through it (rbw puts its
+socket under `/tmp` without it) sets it to `/run/user/$(id -u)` first, or it
+starts a second agent beside the desktop's.
 
 **A Run ends with its connection; a command that must outlive it detaches
 itself.** When the session closes, the command gets SIGHUP, and the app's Stop
