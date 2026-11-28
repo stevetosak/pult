@@ -1,0 +1,26 @@
+package net.tosak.pult.machines
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
+import net.tosak.pult.bridge.Machine
+import net.tosak.pult.bridge.PultCore
+
+/**
+ * A tab on a Machine's screen (ADR 0006): Actions and Terminal first, Files or
+ * Status later. A Feature is a package in this module and one line in the
+ * Machines Panel's list; it changes no other Feature.
+ */
+interface Feature {
+    val id: String
+    val title: String
+    val icon: ImageVector
+
+    /** Whether the Machine can offer this Feature, for example Files over SFTP. */
+    fun isAvailable(machine: Machine): Boolean = true
+
+    @Composable
+    fun Content(machine: MachineScope)
+}
+
+/** What a Feature gets: the Machine, and the Core for its calls. */
+class MachineScope(val machine: Machine, val core: PultCore)
