@@ -117,16 +117,18 @@ func (s *Server) Close() {
 }
 
 func (s *Server) holdLogin(hold <-chan struct{}) func(ssh.ConnMetadata) (*ssh.Permissions, error) {
+	// A login counts here, before the server sends its success: a client's
+	// Dial returns only after that, so a test sees the count at once.
 	return func(ssh.ConnMetadata) (*ssh.Permissions, error) {
-		if hold == nil {
-			return nil, nil
+		if hold != nil {
+			select {
+			case <-hold:
+			case <-s.closed:
+				return nil, errServerClosed
+			}
 		}
-		select {
-		case <-hold:
-			return nil, nil
-		case <-s.closed:
-			return nil, errServerClosed
-		}
+		s.logins.Add(1)
+		return nil, nil
 	}
 }
 
@@ -147,7 +149,6 @@ func (s *Server) serve(conn net.Conn) {
 		return
 	}
 	defer sconn.Close()
-	s.logins.Add(1)
 	go ssh.DiscardRequests(requests) // answers keepalives
 	for nc := range channels {
 		if nc.ChannelType() != "session" {

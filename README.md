@@ -63,10 +63,12 @@ the phone (arm64) and the emulator (amd64). It needs the Android SDK in
 packages are pinned in [toolchain.env](toolchain.env), and gomobile and gobind
 in `go.mod`.
 
-`make toolchain-check` compares what is installed with the pins and prints the
-install command for each difference. The first step installs the command-line
-tools by hand: download the `cmdline-tools;latest` archive that
+`make toolchain-install` installs the pinned packages: the command-line tools
+from the Linux archive that
 [Google's SDK repository](https://dl.google.com/android/repository/repository2-3.xml)
-lists for the pinned version, check its SHA-1 against the repository, and
-unpack its `cmdline-tools` directory as `$ANDROID_HOME/cmdline-tools/latest`.
-`sdkmanager` then installs the platform and the NDK and checks each download.
+lists for the pinned version, checked against its SHA-1, then the platform and
+the NDK through `sdkmanager`, which checks each download. `make
+toolchain-check` compares what is installed with the pins and prints the
+install command for each difference. CI runs both on an empty SDK, then
+`make test` and `make app`
+([.github/workflows/ci.yml](.github/workflows/ci.yml)).

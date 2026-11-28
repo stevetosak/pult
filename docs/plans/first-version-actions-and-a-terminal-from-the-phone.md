@@ -154,8 +154,10 @@ app on every pull request; a tag makes a GitHub Release with an APK signed with
 the Operator's key; and the Operator installs it on the phone and the next
 release installs over it.
 
-- [ ] CI with the pinned toolchain: the Go tests, the bind, the Gradle build and
-      its tests.
+- [x] CI with the pinned toolchain: the Go tests, the bind, the Gradle build and
+      its tests. `make toolchain-install` installs the SDK packages of
+      `toolchain.env` on an empty SDK, the command-line tools checked against
+      the repository's SHA-1; each action is pinned to a release commit.
 - [ ] The Operator creates the release signing key and stores it; CI signs the
       release APK with it from a repository secret.
 - [ ] A release on each tag; install it on the phone, then install the next one

@@ -8,14 +8,14 @@ BINDIR ?= $(PREFIX)/bin
 # (arm64) and the emulator (amd64), bound through the Bridge (mobile/).
 include toolchain.env
 ANDROID_HOME ?= $(HOME)/Android/Sdk
-export ANDROID_HOME ANDROID_CMDLINE_TOOLS ANDROID_PLATFORM ANDROID_NDK ANDROID_MIN_API
+export ANDROID_HOME ANDROID_CMDLINE_TOOLS ANDROID_CMDLINE_TOOLS_LINUX_ZIP ANDROID_CMDLINE_TOOLS_LINUX_SHA1 ANDROID_PLATFORM ANDROID_NDK ANDROID_MIN_API
 CORE_AAR := build/core.aar
 # The app's Gradle build reads the Core from this local Maven folder.
 CORE_M2_AAR := build/m2/pult/core/dev/core-dev.aar
 CORE_TARGETS := android/arm64,android/amd64
 CORE_VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: build install test toolchain-check bind corecli-android app
+.PHONY: build install test toolchain-check toolchain-install bind corecli-android app
 
 build:
 	go build -trimpath -o bin/pult ./cmd/pult
@@ -37,6 +37,9 @@ corecli-android:
 
 toolchain-check:
 	sh scripts/toolchain-check.sh
+
+toolchain-install:
+	sh scripts/toolchain-install.sh
 
 # gomobile takes the newest NDK under $ANDROID_HOME/ndk and the first gobind
 # on the PATH, so bind names the pinned NDK and puts a gobind built from
