@@ -276,7 +276,9 @@ func TestRunErrorsHaveTheirCodes(t *testing.T) {
 	_, err = f.core.Run(f.id, unlockVault, "", nil).WaitResult()
 	bridged(t, err, CodeWrongKind)
 	_, err = f.core.Run(f.id, keepAwake, `{"hours":"$(reboot)"}`, nil).WaitResult()
-	bridged(t, err, CodeInvalid)
+	if e := bridged(t, err, CodeInvalid); len(e.Faults) != 1 || e.Faults[0].Field != "hours" || e.Faults[0].Message == "" {
+		t.Errorf("faults of a bad value = %+v, want one at hours", e.Faults)
+	}
 	_, err = f.core.Run(f.id, keepAwake, `{"hours":"3"} {}`, nil).WaitResult()
 	bridged(t, err, CodeInvalid)
 	_, err = f.core.Run(f.id, `{"id":"keep-awake","extra":1}`, "", nil).WaitResult()

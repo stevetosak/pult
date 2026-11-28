@@ -72,3 +72,14 @@ Locking on every return to the app would cost a scan for each check.
 Action, the Parameters, the start, the duration and the exit code or fault; Run
 again opens the form filled with that Run's values, and the pin and confirm
 steps still apply. It never runs at once.
+
+## Amendment, 2026-11-28: the history is in the Actions tab
+
+The history moved from the Machine's ⋮ menu to a History view in the Actions
+tab. Its Run again opens the Actions' own form and passes their pin and confirm
+steps, and the menu belongs to the Machine's screen, which no Feature changes;
+a menu item there would have tied that screen to one Feature. The output Runs
+live in one holder for the app's process, given to the Actions Feature in
+`AppContainer`, so a Run goes on when the Machine's screen closes as well as
+its sheet. Values are never checked in Kotlin: the Core's refusal of a value
+carries the Parameter's name, and the form shows it at that field.

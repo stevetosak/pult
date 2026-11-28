@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"runtime/debug"
 
+	"github.com/stevetosak/pult/action"
 	"github.com/stevetosak/pult/core"
 	"github.com/stevetosak/pult/core/remote"
 	"github.com/stevetosak/pult/core/store"
@@ -53,6 +54,15 @@ type bridgeError struct {
 	ExitCode *int `json:"exitCode,omitempty"`
 	// Detail is the Go stack of a panic.
 	Detail string `json:"detail,omitempty"`
+	// Faults are the faults of an invalid input, each with the field it
+	// names: for the values of a Run, the Parameter's name, so that the form
+	// shows each one at its field.
+	Faults []faultJSON `json:"faults,omitempty"`
+}
+
+type faultJSON struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
 }
 
 func (e *bridgeError) Error() string {
@@ -92,6 +102,12 @@ func toBridge(err error) error {
 		e.Code = CodeNotFound
 	case errors.Is(err, core.ErrInvalid):
 		e.Code = CodeInvalid
+		var faults action.Faults
+		if errors.As(err, &faults) {
+			for _, f := range faults {
+				e.Faults = append(e.Faults, faultJSON{Field: f.Path, Message: f.Message})
+			}
+		}
 	}
 	return e
 }

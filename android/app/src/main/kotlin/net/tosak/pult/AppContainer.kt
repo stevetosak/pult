@@ -1,12 +1,17 @@
 package net.tosak.pult
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import net.tosak.pult.base.Panel
 import net.tosak.pult.bridge.PultCore
 import net.tosak.pult.machines.MachinesPanel
+import net.tosak.pult.machines.actions.ActionsFeature
+import net.tosak.pult.machines.actions.OutputRuns
 
 /**
  * What the app's parts share, made once per process (ADR 0006: own-code
@@ -24,8 +29,16 @@ class AppContainer(context: Context) {
         _banner.value = Banner.parse(machineId, text)
     }
 
+    /** The scope of the work that outlives a screen: the output Runs (ADR 0007). */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     val panels: List<Panel> = listOf(
-        MachinesPanel(core, features = emptyList()),
+        MachinesPanel(
+            core,
+            features = listOf(
+                ActionsFeature(OutputRuns(core, appScope)),
+            ),
+        ),
     )
 
     fun dismissBanner() {

@@ -142,7 +142,7 @@ again before it runs.
       field screens (`FLAG_SECURE`).
 - [x] Machines: the list, adding a Machine, the host key confirmation; `pult
       host-key` prints the fingerprints to compare with, Tailscale SSH's too.
-- [ ] The Actions Feature: groups, the Parameter form, the confirm step, the pin
+- [x] The Actions Feature: groups, the Parameter form, the confirm step, the pin
       dialog for a new or changed Action, the output sheet, the history.
 - [ ] The Terminal Feature: connectbot/termlib, a row of extra keys (Esc, Tab,
       Ctrl, arrows) and the Secret field; terminal Runs and a shell.
