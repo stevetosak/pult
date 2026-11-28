@@ -1,0 +1,51 @@
+# The Go tests, the Core's bind and the app's build with its unit tests, on
+# the toolchain that toolchain.env, go.mod and the Gradle files pin. Each
+# action is pinned to the commit of the release named beside it.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # An empty SDK, so the run installs only what toolchain.env pins and
+      # never uses the runner's own packages.
+      ANDROID_HOME: ${{ github.workspace }}/../android-sdk
+      ANDROID_SDK_ROOT: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # The JDK major version of the development machine; the Android Gradle
+      # Plugin needs 17 or later.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Caches Gradle's downloads and checks the wrapper's checksum.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Go tests
+        run: make test
+
+      - name: Android SDK
+        run: make toolchain-install && make toolchain-check
+
+      - name: Bind the Core, build the app and run its unit tests
+        run: make app

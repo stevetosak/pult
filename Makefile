@@ -15,7 +15,7 @@ CORE_M2_AAR := build/m2/pult/core/dev/core-dev.aar
 CORE_TARGETS := android/arm64,android/amd64
 CORE_VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: build install test toolchain-check bind corecli-android app
+.PHONY: build install test toolchain-check toolchain-install bind corecli-android app
 
 build:
 	go build -trimpath -o bin/pult ./cmd/pult
@@ -37,6 +37,9 @@ corecli-android:
 
 toolchain-check:
 	sh scripts/toolchain-check.sh
+
+toolchain-install:
+	sh scripts/toolchain-install.sh
 
 # gomobile takes the newest NDK under $ANDROID_HOME/ndk and the first gobind
 # on the PATH, so bind names the pinned NDK and puts a gobind built from
