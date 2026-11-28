@@ -15,7 +15,7 @@ CORE_M2_AAR := build/m2/pult/core/dev/core-dev.aar
 CORE_TARGETS := android/arm64,android/amd64
 CORE_VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: build install test toolchain-check toolchain-install bind corecli-android app
+.PHONY: build install test toolchain-check toolchain-install bind corecli-android app release
 
 build:
 	go build -trimpath -o bin/pult ./cmd/pult
@@ -56,3 +56,13 @@ bind: toolchain-check
 # app binds the Core, then builds the debug app and runs its unit tests.
 app: bind
 	cd android && ./gradlew assembleDebug testDebugUnitTest
+
+# release builds the app signed with the release key, which the environment
+# names (PULT_SIGNING_KEYSTORE, PULT_SIGNING_PASSWORD), and checks its signer
+# against release-cert.sha256. Without the configuration cache, the password
+# is never written into it.
+RELEASE_APK := android/app/build/outputs/apk/release/app-release.apk
+
+release: bind
+	cd android && ./gradlew --no-configuration-cache assembleRelease
+	sh scripts/apk-verify.sh $(RELEASE_APK)
