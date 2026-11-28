@@ -78,7 +78,7 @@ func pinState(confirmed map[string]string, id, pin string) PinState {
 // ConfirmAction stores the pin of the Action as the Operator saw it.
 func (c *Core) ConfirmAction(id string, a action.Action) error {
 	if err := action.Validate(a); err != nil {
-		return err
+		return invalid(err)
 	}
 	return c.updateMachine(id, func(m *store.Machine) {
 		if m.ActionPins == nil {

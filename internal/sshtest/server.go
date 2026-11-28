@@ -1,8 +1,8 @@
-// Package sshtest is an SSH server for the Core's tests. It does on purpose
-// what a Machine's server does in the field: it sends a banner, holds a login
-// as a Tailscale SSH rule in check mode does, runs commands and terminals with
-// window changes and signals, and loses its connections through a proxy in
-// front of it.
+// Package sshtest is an SSH server for the tests of the Core and the Bridge. It
+// does on purpose what a Machine's server does in the field: it sends a banner,
+// holds a login as a Tailscale SSH rule in check mode does, runs commands and
+// terminals with window changes and signals, and loses its connections through
+// a proxy in front of it.
 package sshtest
 
 import (

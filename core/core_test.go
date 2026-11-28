@@ -1,7 +1,6 @@
 package core_test
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -16,87 +15,13 @@ import (
 
 	"github.com/stevetosak/pult/action"
 	"github.com/stevetosak/pult/core"
-	"github.com/stevetosak/pult/core/internal/sshtest"
 	"github.com/stevetosak/pult/core/remote"
 	"github.com/stevetosak/pult/core/store"
+	"github.com/stevetosak/pult/internal/fakepult"
+	"github.com/stevetosak/pult/internal/sshtest"
 )
 
 const wait = 5 * time.Second
-
-var (
-	keepAwake = action.Action{
-		ID: "keep-awake", Title: "Keep awake", Run: "keep-awake",
-		Params: []action.Param{{Name: "hours", Title: "Hours", Type: action.TypeInt, Min: ptr[int64](1), Max: ptr[int64](12), Default: ptr("2")}},
-	}
-	unlockVault = action.Action{
-		ID: "unlock-vault", Title: "Unlock the vault", Kind: action.KindTerminal, Run: "rbw unlock",
-	}
-	waitForever = action.Action{ID: "wait", Title: "Wait", Run: "sleep 600"}
-)
-
-func ptr[T any](v T) *T { return &v }
-
-// fakeMachine answers what the Core sends to pult on a Machine.
-type fakeMachine struct {
-	mu       sync.Mutex
-	actions  []action.Action
-	commands []string
-	started  chan string // the id of each Action as its run starts
-}
-
-func newFakeMachine(actions ...action.Action) *fakeMachine {
-	return &fakeMachine{actions: actions, started: make(chan string, 8)}
-}
-
-func (f *fakeMachine) setActions(actions ...action.Action) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.actions = actions
-}
-
-func (f *fakeMachine) received() []string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return slices.Clone(f.commands)
-}
-
-func (f *fakeMachine) handle(s *sshtest.Session) sshtest.Exit {
-	f.mu.Lock()
-	f.commands = append(f.commands, s.Command)
-	listing := action.Listing{Version: action.FileVersion, Actions: f.actions}
-	f.mu.Unlock()
-
-	if s.Command == "pult list --json" {
-		json.NewEncoder(s.Stdout).Encode(listing)
-		return sshtest.Exit{}
-	}
-	// pult run <id> --expect <pin> [--params <values>]
-	args := strings.Fields(s.Command)
-	if len(args) < 5 || args[0] != "pult" || args[1] != "run" {
-		return sshtest.Exit{Code: 127}
-	}
-	i := slices.IndexFunc(listing.Actions, func(a action.Action) bool { return a.ID == args[2] })
-	if i < 0 || action.Pin(listing.Actions[i]) != args[4] {
-		fmt.Fprintln(s.Stderr, "pult: the Action changed")
-		return sshtest.Exit{Code: 125}
-	}
-	values := map[string]string{}
-	if len(args) == 7 {
-		values, _ = action.DecodeValues(args[6])
-	}
-	f.started <- args[2]
-	switch args[2] {
-	case keepAwake.ID:
-		fmt.Fprintf(s.Stdout, "awake for %s hours\n", values["hours"])
-	case unlockVault.ID:
-		fmt.Fprint(s.Stdout, "Master password: ")
-		bufio.NewReader(s.Stdin).ReadString('\n')
-		fmt.Fprintln(s.Stdout, "unlocked")
-	case waitForever.ID:
-		<-s.Done
-	}
-	return sshtest.Exit{}
-}
 
 type banners struct {
 	mu   sync.Mutex
@@ -112,15 +37,15 @@ func (b *banners) Banner(machineID, text string) {
 type fixture struct {
 	core    *core.Core
 	server  *sshtest.Server
-	machine *fakeMachine
+	machine *fakepult.Machine
 	id      string
 }
 
 // newFixture opens a Core with one Machine whose host key is pinned.
 func newFixture(t *testing.T, cfg sshtest.Config) *fixture {
 	t.Helper()
-	f := &fixture{machine: newFakeMachine(keepAwake, unlockVault, waitForever)}
-	cfg.Handler = f.machine.handle
+	f := &fixture{machine: fakepult.New(fakepult.KeepAwake, fakepult.UnlockVault, fakepult.WaitForever)}
+	cfg.Handler = f.machine.Handle
 	f.server = sshtest.Start(t, cfg)
 	c, err := core.Open(core.Config{Dir: t.TempDir(), Keepalive: 100 * time.Millisecond, Grace: 100 * time.Millisecond})
 	if err != nil {
@@ -185,7 +110,7 @@ func TestFirstConnectionPinsTheHostKey(t *testing.T) {
 
 func TestChangedHostKeyStopsTheConnection(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
-	other := sshtest.Start(t, sshtest.Config{HostKeys: sshtest.NewHostKeys(t), Handler: f.machine.handle})
+	other := sshtest.Start(t, sshtest.Config{HostKeys: sshtest.NewHostKeys(t), Handler: f.machine.Handle})
 	m, err := f.core.AddMachine("laptop", other.Addr(), "operator")
 	if err != nil {
 		t.Fatal(err)
@@ -238,10 +163,10 @@ func TestBannersReachTheEvents(t *testing.T) {
 func TestActionsShowTheirPinState(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
 	ctx := context.Background()
-	f.confirm(t, keepAwake, unlockVault)
-	changed := keepAwake
+	f.confirm(t, fakepult.KeepAwake, fakepult.UnlockVault)
+	changed := fakepult.KeepAwake
 	changed.Title = "Stay awake"
-	f.machine.setActions(changed, unlockVault, waitForever)
+	f.machine.SetActions(changed, fakepult.UnlockVault, fakepult.WaitForever)
 
 	actions, err := f.core.Actions(ctx, f.id)
 	if err != nil {
@@ -274,17 +199,17 @@ func TestOneKeptConnection(t *testing.T) {
 
 func TestRunRefusesAnUnconfirmedAction(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
-	if _, err := f.core.Run(context.Background(), f.id, keepAwake, nil, io.Discard, io.Discard); !errors.Is(err, core.ErrNotConfirmed) {
+	if _, err := f.core.Run(context.Background(), f.id, fakepult.KeepAwake, nil, io.Discard, io.Discard); !errors.Is(err, core.ErrNotConfirmed) {
 		t.Errorf("Run before the confirmation = %v, want ErrNotConfirmed", err)
 	}
-	f.confirm(t, keepAwake)
-	changed := keepAwake
+	f.confirm(t, fakepult.KeepAwake)
+	changed := fakepult.KeepAwake
 	changed.Run = "rm -rf ~"
 
 	if _, err := f.core.Run(context.Background(), f.id, changed, nil, io.Discard, io.Discard); !errors.Is(err, core.ErrNotConfirmed) {
 		t.Errorf("Run of a changed Action = %v, want ErrNotConfirmed", err)
 	}
-	if got := f.machine.received(); len(got) != 0 {
+	if got := f.machine.Received(); len(got) != 0 {
 		t.Errorf("the Machine received %q", got)
 	}
 	if runs := f.history(t); len(runs) != 0 {
@@ -294,30 +219,30 @@ func TestRunRefusesAnUnconfirmedAction(t *testing.T) {
 
 func TestRunRefusesTheOtherKind(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
-	f.confirm(t, keepAwake, unlockVault)
-	if _, err := f.core.Run(context.Background(), f.id, unlockVault, nil, io.Discard, io.Discard); !errors.Is(err, core.ErrWrongKind) {
+	f.confirm(t, fakepult.KeepAwake, fakepult.UnlockVault)
+	if _, err := f.core.Run(context.Background(), f.id, fakepult.UnlockVault, nil, io.Discard, io.Discard); !errors.Is(err, core.ErrWrongKind) {
 		t.Errorf("Run of a terminal Action = %v, want ErrWrongKind", err)
 	}
-	if _, err := f.core.StartTerminalRun(context.Background(), f.id, keepAwake, nil, remote.Size{Rows: 24, Cols: 80}, io.Discard); !errors.Is(err, core.ErrWrongKind) {
+	if _, err := f.core.StartTerminalRun(context.Background(), f.id, fakepult.KeepAwake, nil, remote.Size{Rows: 24, Cols: 80}, io.Discard); !errors.Is(err, core.ErrWrongKind) {
 		t.Errorf("StartTerminalRun of an output Action = %v, want ErrWrongKind", err)
 	}
 }
 
 func TestRunSendsTheValuesEncodedAndRecordsTheRun(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
-	f.confirm(t, keepAwake)
+	f.confirm(t, fakepult.KeepAwake)
 	values := map[string]string{"hours": "3"}
 	var stdout bytes.Buffer
 
-	code, err := f.core.Run(context.Background(), f.id, keepAwake, values, &stdout, io.Discard)
+	code, err := f.core.Run(context.Background(), f.id, fakepult.KeepAwake, values, &stdout, io.Discard)
 	if code != 0 || err != nil {
 		t.Fatalf("Run = %d, %v", code, err)
 	}
 	if stdout.String() != "awake for 3 hours\n" {
 		t.Errorf("stdout = %q", stdout.String())
 	}
-	args, _ := action.RunArgs(keepAwake, values)
-	if got, want := f.machine.received(), []string{"pult " + strings.Join(args, " ")}; !slices.Equal(got, want) {
+	args, _ := action.RunArgs(fakepult.KeepAwake, values)
+	if got, want := f.machine.Received(), []string{"pult " + strings.Join(args, " ")}; !slices.Equal(got, want) {
 		t.Errorf("the Machine received %q, want %q", got, want)
 	}
 	runs := f.history(t)
@@ -328,20 +253,20 @@ func TestRunSendsTheValuesEncodedAndRecordsTheRun(t *testing.T) {
 
 func TestRunRefusesABadValueOnThePhone(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
-	f.confirm(t, keepAwake)
-	if _, err := f.core.Run(context.Background(), f.id, keepAwake, map[string]string{"hours": "$(reboot)"}, io.Discard, io.Discard); err == nil {
-		t.Fatal("Run with a bad value succeeded")
+	f.confirm(t, fakepult.KeepAwake)
+	if _, err := f.core.Run(context.Background(), f.id, fakepult.KeepAwake, map[string]string{"hours": "$(reboot)"}, io.Discard, io.Discard); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("Run with a bad value = %v, want core.ErrInvalid", err)
 	}
-	if got := f.machine.received(); len(got) != 0 {
+	if got := f.machine.Received(); len(got) != 0 {
 		t.Errorf("the Machine received %q", got)
 	}
 }
 
 func TestTerminalRun(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
-	f.confirm(t, unlockVault)
+	f.confirm(t, fakepult.UnlockVault)
 	outR, outW := io.Pipe()
-	run, err := f.core.StartTerminalRun(context.Background(), f.id, unlockVault, nil, remote.Size{Rows: 24, Cols: 80}, outW)
+	run, err := f.core.StartTerminalRun(context.Background(), f.id, fakepult.UnlockVault, nil, remote.Size{Rows: 24, Cols: 80}, outW)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -389,14 +314,14 @@ func TestShellIsNotARun(t *testing.T) {
 
 func TestLostConnectionIsRecordedAndTheNextUseConnectsAgain(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
-	f.confirm(t, waitForever)
+	f.confirm(t, fakepult.WaitForever)
 	ran := make(chan error, 1)
 	go func() {
-		_, err := f.core.Run(context.Background(), f.id, waitForever, nil, io.Discard, io.Discard)
+		_, err := f.core.Run(context.Background(), f.id, fakepult.WaitForever, nil, io.Discard, io.Discard)
 		ran <- err
 	}()
 	select {
-	case <-f.machine.started:
+	case <-f.machine.Started:
 	case <-time.After(wait):
 		t.Fatal("the Run did not start")
 	}
@@ -428,13 +353,13 @@ func TestLostConnectionIsRecordedAndTheNextUseConnectsAgain(t *testing.T) {
 
 func TestStoppedRunIsRecorded(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
-	f.confirm(t, waitForever)
+	f.confirm(t, fakepult.WaitForever)
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
-		<-f.machine.started
+		<-f.machine.Started
 		cancel()
 	}()
-	if _, err := f.core.Run(ctx, f.id, waitForever, nil, io.Discard, io.Discard); !errors.Is(err, context.Canceled) {
+	if _, err := f.core.Run(ctx, f.id, fakepult.WaitForever, nil, io.Discard, io.Discard); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Run = %v, want context.Canceled", err)
 	}
 	if runs := f.history(t); len(runs) != 1 || runs[0].Fault != core.FaultStopped {
@@ -477,11 +402,24 @@ func TestAddMachineAddress(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{"", ":22", "[]"} {
-		if _, err := c.AddMachine("m", bad, "operator"); err == nil {
-			t.Errorf("AddMachine(%q) succeeded", bad)
+		if _, err := c.AddMachine("m", bad, "operator"); !errors.Is(err, core.ErrInvalid) {
+			t.Errorf("AddMachine(%q) = %v, want core.ErrInvalid", bad, err)
 		}
 	}
-	if _, err := c.AddMachine(" ", "laptop", "operator"); err == nil {
-		t.Error("AddMachine with no name succeeded")
+	if _, err := c.AddMachine(" ", "laptop", "operator"); !errors.Is(err, core.ErrInvalid) {
+		t.Errorf("AddMachine with no name = %v, want core.ErrInvalid", err)
+	}
+}
+
+func TestConfirmActionRefusesAnInvalidAction(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	bad := fakepult.KeepAwake
+	bad.ID = "Not An Id"
+	err := f.core.ConfirmAction(f.id, bad)
+	if !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("ConfirmAction = %v, want core.ErrInvalid", err)
+	}
+	if strings.HasPrefix(err.Error(), core.ErrInvalid.Error()) {
+		t.Errorf("error text %q: the mark must not change the text", err)
 	}
 }

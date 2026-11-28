@@ -21,11 +21,11 @@ const defaultPort = "22"
 func (c *Core) AddMachine(name, address, user string) (store.Machine, error) {
 	name, user = strings.TrimSpace(name), strings.TrimSpace(user)
 	if name == "" || user == "" {
-		return store.Machine{}, errors.New("a Machine needs a name and a user")
+		return store.Machine{}, invalid(errors.New("a Machine needs a name and a user"))
 	}
 	address, err := withPort(address)
 	if err != nil {
-		return store.Machine{}, err
+		return store.Machine{}, invalid(err)
 	}
 	m := store.Machine{ID: newID(), Name: name, Address: address, User: user, Login: LoginNone}
 	if err := c.store.PutMachine(m); err != nil {
