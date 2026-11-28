@@ -124,13 +124,22 @@ unlocked on the laptop; keep-awake with a Parameter shows its output and exit
 code; the Terminal tab opens a shell; and an Action changed in the file asks
 again before it runs.
 
-- [ ] Decide in a grill the screens and the navigation, from the sketches of
+- [x] Decide in a grill the screens and the navigation, from the sketches of
       2026-11-27 (the Machines, a Machine with its Feature tabs, a Run with its
       Parameter form and output, a terminal Run), the Feature interface and
-      the theme.
-- [ ] The Gradle project at pinned versions: Kotlin, Compose, Material 3, the
-      Core's library, the fingerprint lock (BiometricPrompt), and screenshots
-      blocked on the terminal and Secret field screens (`FLAG_SECURE`).
+      the theme
+      ([ADR 0006](../adr/0006-the-app-is-a-host-of-panels-with-own-code-wiring-and-the-tosak-theme.md),
+      [ADR 0007](../adr/0007-the-machines-panel-runs-on-one-tap-and-asks-only-where-it-must.md)).
+- [ ] Core: keep the confirmed Action beside its pin, for the Pin dialog's
+      diff, and write a Run when it starts and complete it when it ends, so a
+      Run the app's end stopped reads "ended with the app"; the Bridge returns
+      both (ADR 0007).
+- [ ] The Gradle project at pinned versions with the modules `:app`, `:base`,
+      `:bridge` and `:machines` (ADR 0006): Kotlin, Compose, Material 3, the
+      tosak theme with its bundled fonts, the Core's library with its Kotlin
+      wrapper, the Panel host, the fingerprint lock (BiometricPrompt, one
+      minute of grace), and screenshots blocked on the terminal and Secret
+      field screens (`FLAG_SECURE`).
 - [ ] Machines: the list, adding a Machine, the host key confirmation.
 - [ ] The Actions Feature: groups, the Parameter form, the confirm step, the pin
       dialog for a new or changed Action, the output sheet, the history.

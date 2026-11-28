@@ -2,9 +2,12 @@
 
 ## Repo purpose
 
-Pult is an Android app for remote access to the Operator's machines: one-tap
-Actions read from each Machine's Action file, and a terminal, over SSH. The
-words are defined in [CONTEXT.md](CONTEXT.md); use them.
+Pult is the Operator's control center on the phone. Its first part is remote
+access to the Operator's machines: one-tap Actions read from each Machine's
+Action file, and a terminal, over SSH. More parts follow (next: the management
+of notifications), so the app's root and its modules are built to take new
+parts without changes to the others. The words are defined in
+[CONTEXT.md](CONTEXT.md); use them.
 
 ## Layout (planned)
 
@@ -17,7 +20,8 @@ cmd/pult/               the machine command: check, list, run
 core/                   the app's Go logic: Machines, SSH sessions, Runs, history, pins
 mobile/                 the Bridge that gomobile binds; thin, JSON in and out, callback interfaces
 internal/               test helpers of the Core and the Bridge: an SSH server, a fake pult
-android/                the Gradle project: Kotlin, Jetpack Compose, Material 3
+android/                the Gradle project: Kotlin, Jetpack Compose, Material 3; modules :app, :base,
+                        :bridge, :machines (ADR 0006)
 docs/adr/               decisions
 docs/plans/             Plans (kalfa reads docs/plans/*.md)
 ```
@@ -32,6 +36,10 @@ docs/plans/             Plans (kalfa reads docs/plans/*.md)
   Bridge recovers a panic and returns it as an error. Network calls return a
   handle, errors are JSON with a code, and every Kotlin callback returns an
   error (ADR 0005).
+- A Panel is a Gradle module that depends on `:base` (and `:bridge` when it
+  uses the Core), never on another Panel. A new Panel is one Gradle module, a
+  new Feature one package in its Panel's module, and each is one line in its
+  explicit list; neither changes another (ADR 0006).
 - A Parameter reaches a command only as an environment variable. Never build
   command text from a value: the Core sends values to `pult run` only as
   `--params <base64url>` (ADR 0002, amendment).

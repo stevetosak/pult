@@ -1,0 +1,74 @@
+---
+status: accepted
+date: 2026-11-28
+---
+
+# The Machines Panel runs on one tap and asks only where it must
+
+The Operator's goal for Pult was to run a frequent task "with one tap", and the
+reason for its pins is that an Action changed on a Machine never runs before
+the Operator sees it. The Machines Panel weighs these two against each other at
+each step; the screens were decided in a grill from the sketches of 2026-11-27.
+
+```
+Machines ── [+] ──► Add Machine ──► Host key dialog
+  │ tap a Machine
+  ▼
+Machine "laptop"           ⋮ History · Remove
+[Actions] [Terminal]       └─ Terminal tab: the Shell
+  │ tap an Action
+  ├─ new or changed ──► Pin dialog
+  ├─ Kind output ─────► Run sheet: form, confirm, output and exit code
+  └─ Kind terminal ───► Terminal Run screen: extra keys, Secret field
+```
+
+**One tap runs an Action that needs nothing more.** An Action with no
+Parameters and no `confirm` starts at once and its Run sheet opens on the
+streaming output. An Action with Parameters opens the sheet on its form,
+filled with the defaults of the Action file and not with the last Run's values,
+so a value never comes back unseen. `confirm: true` asks in the sheet. A
+terminal Action opens its own full screen, after a small form when it has
+Parameters. Opening the sheet first for every Action would have cost the
+one-tap goal where `confirm` already marks the Actions a wrong tap can hurt.
+
+**A changed Action is shown as a diff.** The Core keeps the confirmed Action
+beside its pin, so the Pin dialog marks each changed field and shows the `run`
+text as a line diff; a new Action is shown whole. A dangerous edit can be one
+word in a long command, which a whole-Action view leaves the Operator to find.
+The confirmed Action holds no secret: Parameters are never passwords, and the
+command is on the Machine already.
+
+**A changed host key has no button that trusts it.** The first connection
+shows the algorithm and fingerprint, with a hint on reading it on the Machine,
+and offers Trust or Cancel. A later change stops the Machine with both
+fingerprints, and the only way on is to remove the Machine and add it again,
+which also clears its Action pins: a new key often means a new system, whose
+Actions are seen again. A one-tap "trust the new key" would turn the alarm into
+a habit.
+
+**A Run belongs to the app, not to its screen.** An output Run goes on when its
+sheet closes, and a mark on its row brings the sheet back; a terminal Run or
+the Shell asks before it hangs up. There is no foreground service in the first
+version, so Android can end the Runs when it stops the app in the background;
+the Core writes a Run when it starts and completes it when it ends, so such a
+Run reads "ended with the app" in the history instead of missing. A foreground
+service that keeps the process alive is kept for later, when a real Run is lost
+to it.
+
+**A check banner is a card with an Open button, never an automatic link.** A
+login held for a Tailscale SSH check shows, over any screen, the Machine, the
+banner, the link's host in plain text and an Open button for an `https` link;
+the waiting call offers Cancel, and the card closes when the login goes on. An
+app that opens a link a remote system sent, without a tap, was rejected even
+for a pinned Machine.
+
+**The fingerprint lock asks at every cold start and after more than one minute
+in the background.** The minute lets the browser round trip of a check pass
+without a new scan; a phone put down with Pult open locks at the next use. The
+lock accepts a strong biometric or the phone's PIN, and Runs go on behind it.
+Locking on every return to the app would cost a scan for each check.
+
+**The history offers "Run again" through the normal path.** Its rows show the
+Action, the Parameters, the start, the duration and the exit code or fault; Run
+again opens the form filled with that Run's values, and the pin and confirm
+steps still apply. It never runs at once.
