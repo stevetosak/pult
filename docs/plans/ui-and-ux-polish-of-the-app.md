@@ -98,7 +98,7 @@ dialog (steps 5–7), and at the end, so that each batch needs one install.
       (through the form, the pin and the confirm steps) and Copy, and fits
       its content; a History row opens its output while the app's process
       still holds it, and says "Output not kept" otherwise.
-- [ ] The Pin dialog shows every part plainly: it is a full-screen dialog;
+- [x] The Pin dialog shows every part plainly: it is a full-screen dialog;
       the Run script has a line-number column and a wrapped part is indented
       under its line; a diff marks lines with "−" or "+" on a light red or
       green background, with no strike through, and marks the changed words
