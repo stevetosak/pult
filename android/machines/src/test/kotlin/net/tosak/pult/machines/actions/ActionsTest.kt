@@ -210,6 +210,65 @@ class ActionsViewModelTest {
         assertNull(model.state.value.sheet)
         assertTrue(core.runs.isEmpty())
     }
+
+    @Test
+    fun aPullReadsTheListAgainAndKeepsTheOldOneWhileItReads() {
+        core.actions += action("unlock")
+        val model = model()
+        core.actions += action("status")
+        core.actionsGate = CompletableDeferred()
+        model.refresh()
+        assertTrue(model.state.value.refreshing)
+        assertEquals(listOf("unlock"), model.state.value.groups.flatMap { it.rows }.map { it.action.action.id })
+        core.actionsGate!!.complete(Unit)
+        assertFalse(model.state.value.refreshing)
+        assertEquals(listOf("unlock", "status"), model.state.value.groups.flatMap { it.rows }.map { it.action.action.id })
+    }
+
+    @Test
+    fun aFailedPullKeepsTheListAndSaysWhy() {
+        core.actions += action("unlock")
+        val model = model()
+        core.actionsRefusal = Errors.invalid("connection lost")
+        model.refresh()
+        assertEquals(1, (model.state.value.list as ActionList.Loaded).actions.size)
+        assertEquals("connection lost", model.state.value.notice)
+        assertFalse(model.state.value.refreshing)
+    }
+
+    @Test
+    fun aPullAfterAFailedLoadLoadsAgain() {
+        core.actionsRefusal = Errors.invalid("connection lost")
+        core.actions += action("unlock")
+        val model = model()
+        assertTrue(model.state.value.list is ActionList.Failed)
+        core.actionsRefusal = null
+        model.refresh()
+        assertEquals(1, (model.state.value.list as ActionList.Loaded).actions.size)
+    }
+
+    @Test
+    fun aPullOnTheHistoryReadsTheHistoryAgain() {
+        val model = model()
+        model.showHistory(true)
+        assertEquals(emptyList<Run>(), model.state.value.history)
+        core.history += Run(id = "r1", action = "unlock", start = "2026-11-29T10:00:00Z", durationMs = 10, exitCode = 0)
+        model.refresh()
+        assertEquals(listOf("r1"), model.state.value.history!!.map { it.id })
+    }
+
+    @Test
+    fun theListIsReadAgainWhenTheTabShowsAgainButNotAtItsFirstShow() {
+        core.actions += action("unlock")
+        val model = model()
+        model.shown()
+        assertEquals(1, core.actionsReads)
+        core.actions[0] = action("unlock", state = PinState.Changed)
+        model.shown()
+        assertEquals(2, core.actionsReads)
+        assertEquals(PinState.Changed, model.find("unlock").state)
+        assertFalse(model.state.value.refreshing)
+    }
 }
 
 class PinViewTest {

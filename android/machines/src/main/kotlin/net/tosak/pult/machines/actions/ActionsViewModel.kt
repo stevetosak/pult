@@ -54,6 +54,8 @@ data class TerminalRequest(val action: MachineAction, val values: Map<String, St
 
 data class ActionsState(
     val list: ActionList = ActionList.Loading,
+    /** A pull to refresh reads the list again; the list it shows stays until then. */
+    val refreshing: Boolean = false,
     val groups: List<ActionGroup> = emptyList(),
     val pin: PinRequest? = null,
     val sheet: Sheet? = null,
@@ -79,6 +81,9 @@ class ActionsViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(ActionsState())
 
+    /** The tab showed once; [shown] reads the list again only after that. */
+    private var shownOnce = false
+
     val state: StateFlow<ActionsState> = combine(_state, runs.runs) { s, all ->
         val mine = all.filter { it.machineId == machineId }
         val actions = (s.list as? ActionList.Loaded)?.actions.orEmpty()
@@ -98,6 +103,47 @@ class ActionsViewModel(
                 ActionList.Failed(e.message ?: e.toString())
             }
             _state.update { it.copy(list = list) }
+        }
+    }
+
+    /**
+     * Pull to refresh: the History, or the Action list. A list that shows
+     * stays while it is read again; one that failed loads from the start.
+     */
+    fun refresh() {
+        val s = _state.value
+        when {
+            s.showHistory -> loadHistory()
+            s.list is ActionList.Loaded -> reread(indicator = true)
+            s.list is ActionList.Failed -> load()
+        }
+    }
+
+    /**
+     * The tab shows again (the app came back to the front, or the tab was
+     * selected again): the Action file may have changed while it was away, so
+     * the list is read again, with no indicator. The first show reads nothing,
+     * because [load] already ran.
+     */
+    fun shown() {
+        if (!shownOnce) {
+            shownOnce = true
+            return
+        }
+        if (_state.value.list is ActionList.Loaded) reread(indicator = false)
+    }
+
+    /** Reads the list again and keeps the one that shows if that fails. */
+    private fun reread(indicator: Boolean) {
+        if (_state.value.refreshing) return
+        viewModelScope.launch {
+            if (indicator) _state.update { it.copy(refreshing = true) }
+            try {
+                val actions = core.actions(machineId)
+                _state.update { it.copy(list = ActionList.Loaded(actions), refreshing = false) }
+            } catch (e: PultError) {
+                _state.update { it.copy(refreshing = false, notice = e.message ?: e.toString()) }
+            }
         }
     }
 

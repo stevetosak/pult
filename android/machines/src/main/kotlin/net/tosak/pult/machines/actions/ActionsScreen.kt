@@ -1,35 +1,51 @@
 package net.tosak.pult.machines.actions
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import net.tosak.pult.base.GroupHeading
 import net.tosak.pult.base.LocalStateColors
 import net.tosak.pult.base.MonoStyle
+import net.tosak.pult.base.PultIcons
+import net.tosak.pult.base.groupedItems
 import net.tosak.pult.bridge.PinState
 import net.tosak.pult.bridge.Run
 
@@ -38,6 +54,11 @@ fun ActionsScreen(model: ActionsViewModel, machineName: String, onTerminal: (Ter
     val state by model.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
+    // The Action file can change while the app is away; read it again when the tab shows again.
+    LifecycleStartEffect(model) {
+        model.shown()
+        onStopOrDispose {}
+    }
     LaunchedEffect(state.terminal) {
         state.terminal?.let {
             onTerminal(it)
@@ -52,11 +73,13 @@ fun ActionsScreen(model: ActionsViewModel, machineName: String, onTerminal: (Ter
     }
 
     Box(Modifier.fillMaxSize()) {
-        if (state.showHistory) {
-            BackHandler { model.showHistory(false) }
-            History(state, model)
-        } else {
-            Actions(state, model)
+        PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = model::refresh, Modifier.fillMaxSize()) {
+            if (state.showHistory) {
+                BackHandler { model.showHistory(false) }
+                History(state, model)
+            } else {
+                Actions(state, model)
+            }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
@@ -65,62 +88,89 @@ fun ActionsScreen(model: ActionsViewModel, machineName: String, onTerminal: (Ter
     state.sheet?.let { RunSheet(it, machineName, model) }
 }
 
+/** The space below the last group, so it does not touch the screen's edge. */
+private val ListEnd = PaddingValues(bottom = 16.dp)
+
 @Composable
 private fun Actions(state: ActionsState, model: ActionsViewModel) {
     when (val list = state.list) {
         ActionList.Loading -> Box(Modifier.fillMaxSize()) { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
-        is ActionList.Failed -> Column(
-            Modifier.fillMaxWidth().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        is ActionList.Failed -> Message {
             Text(list.message, color = MaterialTheme.colorScheme.error)
             TextButton(onClick = model::load) { Text("Retry") }
         }
         is ActionList.Loaded -> if (list.actions.isEmpty()) {
-            Text("The Machine's Action file lists no Actions.", Modifier.padding(24.dp))
+            Message { Text("The Machine's Action file lists no Actions.") }
         } else {
-            LazyColumn {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = ListEnd) {
                 state.groups.forEach { group ->
-                    if (group.name.isNotEmpty()) {
-                        item(key = "group:${group.name}") { Heading(group.name) }
+                    item(key = "group:${group.name}") {
+                        if (group.name.isNotEmpty()) GroupHeading(group.name) else Spacer(Modifier.height(16.dp))
                     }
-                    items(group.rows, key = { it.action.action.id }) { row -> ActionRowItem(row, onTap = { model.tap(row.action) }) }
+                    groupedItems(group.rows, key = { it.action.action.id }) { row, shapes ->
+                        ActionRowItem(row, shapes, onTap = { model.tap(row.action) })
+                    }
                 }
             }
         }
     }
 }
 
-/** The heading of a group of Actions, or of the History. */
+/** A message in place of a list; it scrolls, so a pull still refreshes. */
 @Composable
-private fun Heading(text: String) {
-    Text(
-        text,
-        Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
+private fun Message(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) { content() }
 }
 
 @Composable
-private fun ActionRowItem(row: ActionRow, onTap: () -> Unit) {
+private fun ActionRowItem(row: ActionRow, shapes: ListItemShapes, onTap: () -> Unit) {
     val a = row.action.action
+    val description: (@Composable () -> Unit)? =
+        if (a.description.isEmpty()) null else { { Text(a.description, maxLines = 2) } }
+    val mark: (@Composable () -> Unit)? =
+        if (row.run == null && !a.isTerminal) null else { { RunMark(row) } }
     ListItem(
         onClick = onTap,
-        supportingContent = {
-            when {
-                row.action.state == PinState.New -> Text("New: confirm before it runs", color = LocalStateColors.current.warn)
-                row.action.state == PinState.Changed -> Text("Changed: confirm before it runs", color = LocalStateColors.current.warn)
-                a.description.isNotEmpty() -> Text(a.description, maxLines = 2)
-            }
-        },
-        trailingContent = { RunMark(row) },
+        shapes = shapes,
+        supportingContent = description,
+        trailingContent = mark,
     ) {
-        Text(a.title)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(a.title, Modifier.weight(1f, fill = false))
+            PinMark(row.action.state)
+        }
     }
 }
 
-/** The mark of a Run the app holds: it goes on, or it ended and is not seen yet. */
+/**
+ * The mark of an Action that waits for the Pin dialog, which its first tap
+ * opens: new, or changed since the Operator confirmed it.
+ */
+@Composable
+private fun PinMark(state: PinState) {
+    val (text, meaning) = when (state) {
+        PinState.Confirmed -> return
+        PinState.New -> "new" to "New: confirm before it runs"
+        PinState.Changed -> "changed" to "Changed: confirm before it runs"
+    }
+    val warn = LocalStateColors.current.warn
+    Surface(
+        Modifier.semantics { contentDescription = meaning },
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, warn),
+    ) {
+        Text(text, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelSmall, color = warn)
+    }
+}
+
+/**
+ * The trailing mark of a row: a Run the app holds goes on, or it ended and is
+ * not seen yet; else a terminal Action's icon.
+ */
 @Composable
 private fun RunMark(row: ActionRow) {
     val run = row.run
@@ -132,7 +182,12 @@ private fun RunMark(row: ActionRow) {
                 else -> EndText(end)
             }
         }
-        row.action.action.isTerminal -> Text("terminal", style = MaterialTheme.typography.labelSmall)
+        row.action.action.isTerminal -> Icon(
+            PultIcons.Terminal,
+            contentDescription = "Opens a terminal",
+            Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -148,28 +203,22 @@ internal fun EndText(end: RunEnd) {
 
 @Composable
 private fun History(state: ActionsState, model: ActionsViewModel) {
-    Column(Modifier.fillMaxSize()) {
-        Heading("History")
-        HistoryList(state, model)
-    }
-}
-
-@Composable
-private fun HistoryList(state: ActionsState, model: ActionsViewModel) {
     val history = state.history
     when {
-        state.historyError != null -> Column(Modifier.padding(24.dp)) {
+        state.historyError != null -> Message {
             Text(state.historyError, color = MaterialTheme.colorScheme.error)
             TextButton(onClick = model::loadHistory) { Text("Retry") }
         }
         history == null -> Box(Modifier.fillMaxSize()) { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
-        history.isEmpty() -> Text("No Runs yet.", Modifier.padding(24.dp))
         else -> {
             val titles = (state.list as? ActionList.Loaded)?.actions.orEmpty().associate { it.action.id to it.action.title }
-            LazyColumn {
-                items(history, key = { it.id }) { run ->
-                    HistoryRow(run, titles[run.action] ?: run.action, onRunAgain = { model.runAgain(run) })
-                    HorizontalDivider()
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = ListEnd) {
+                item(key = "heading") { GroupHeading("History") }
+                if (history.isEmpty()) {
+                    item(key = "empty") { Text("No Runs yet.", Modifier.padding(24.dp)) }
+                }
+                groupedItems(history, key = { it.id }) { run, shapes ->
+                    HistoryRow(run, titles[run.action] ?: run.action, shapes, onRunAgain = { model.runAgain(run) })
                 }
             }
         }
@@ -177,9 +226,10 @@ private fun HistoryList(state: ActionsState, model: ActionsViewModel) {
 }
 
 @Composable
-private fun HistoryRow(run: Run, title: String, onRunAgain: () -> Unit) {
+private fun HistoryRow(run: Run, title: String, shapes: ListItemShapes, onRunAgain: () -> Unit) {
     val colors = LocalStateColors.current
     ListItem(
+        shapes = shapes,
         supportingContent = {
             Column {
                 if (run.params.isNotEmpty()) {
