@@ -59,6 +59,19 @@ class PultErrorTest {
     }
 
     @Test
+    fun eachConnectCodeHasItsReason() {
+        for (reason in ConnectFault.entries) {
+            val e = error("""{"code":"${reason.code}","message":"dial tcp: m"}""")
+            assertEquals(reason, (e as PultError.ConnectFailed).reason)
+            assertEquals("dial tcp: m", e.message)
+        }
+        assertEquals(
+            listOf("unknownHost", "refused", "unreachable", "timeout", "loginRefused"),
+            ConnectFault.entries.map { it.code },
+        )
+    }
+
+    @Test
     fun stoppedKeepsTheExitCode() {
         val e = error("""{"code":"stopped","message":"stopped","exitCode":143}""") as PultError.Stopped
         assertEquals(143, e.exitCode)

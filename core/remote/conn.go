@@ -63,7 +63,8 @@ type Conn struct {
 }
 
 // Dial connects and logs in. The login has no time limit of its own, because
-// a Tailscale SSH check waits for the Operator; it ends when ctx ends.
+// a Tailscale SSH check waits for the Operator; it ends when ctx ends. A failed
+// connect is of a kind in faults.go when Dial knows its cause.
 func Dial(ctx context.Context, cfg Config) (*Conn, error) {
 	var shown ssh.PublicKey
 	var verdict error
@@ -95,7 +96,7 @@ func Dial(ctx context.Context, cfg Config) (*Conn, error) {
 	var dialer net.Dialer
 	raw, err := dialer.DialContext(ctx, "tcp", cfg.Address)
 	if err != nil {
-		return nil, err
+		return nil, dialFault(err)
 	}
 	stop := context.AfterFunc(ctx, func() { raw.Close() })
 	sshConn, channels, requests, err := ssh.NewClientConn(raw, cfg.Address, clientConfig)
@@ -128,7 +129,8 @@ func loginError(err, verdict error, shown ssh.PublicKey, pin *HostKey) error {
 	case errMismatch:
 		return &HostKeyMismatchError{Pinned: *pin, Shown: HostKey{Algorithm: algorithmFor(shown), Key: shown}}
 	}
-	return fmt.Errorf("login: %w", err)
+	// The callback ran and passed when it saw a key and gave no verdict.
+	return handshakeFault(fmt.Errorf("login: %w", err), shown != nil)
 }
 
 func orDefault(d, def time.Duration) time.Duration {

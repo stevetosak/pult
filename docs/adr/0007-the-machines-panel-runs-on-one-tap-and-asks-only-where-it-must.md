@@ -119,3 +119,27 @@ by the Run's id in the history, which the Core gives through the Bridge's
 values and start time could open the output of another Run. A terminal Run
 keeps no output, so its row always says "Output not kept". The output sheet
 offers Copy, and Run again through the form, the pin and the confirm steps.
+
+## Amendment, 2026-11-29: an edited Machine keeps its pins
+
+A Machine's name, address and user can be edited, from the ⋮ menu of its
+screen and from a failed connect. The host key pin and the Action pins stay.
+Removing a Machine clears them because a changed key often means a new system;
+an edit does not need that, since at another address the pinned key still
+stops a system that is not the Machine, with the screen of a changed key. A new
+address or user closes the connection, so that the next use logs in with the
+new values; a new name keeps it. Add Machine still saves before it connects,
+and a typo in the address is corrected by Edit instead of by removing the
+Machine and adding it again.
+
+A failed connect shows a plain sentence for each cause the Core tells apart (an
+unknown host, a refused connection, no route, no answer in time and a refused
+login), the error as it came below it, and Edit beside Retry. The cause crosses
+the Bridge as an error code. x/crypto/ssh has no error type for a refused
+login, and a server that offers only the "none" login closes the connection
+when it refuses, so a handshake that passed the host key check and then ended,
+other than by a fault of the network, counts as a refused login.
+
+The Machines list marks a Machine with an open Shell or a terminal Run that
+goes on. It asks each Feature through one member of the Feature interface, so
+the list knows none of them and a later Feature can mark its own work.

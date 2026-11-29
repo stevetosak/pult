@@ -106,6 +106,18 @@ func (c *Core) AddMachine(name, address, user string) (string, error) {
 	})
 }
 
+// EditMachine changes a Machine's name, address and user, and returns it as
+// JSON. Its host key pin and Action pins stay.
+func (c *Core) EditMachine(id, name, address, user string) (string, error) {
+	return c.doJSON(func(cc *core.Core) (any, error) {
+		m, err := cc.EditMachine(id, name, address, user)
+		if err != nil {
+			return nil, err
+		}
+		return newMachineJSON(m)
+	})
+}
+
 // RemoveMachine forgets the Machine and its pins.
 func (c *Core) RemoveMachine(id string) error {
 	return c.do(func(cc *core.Core) error { return cc.RemoveMachine(id) })

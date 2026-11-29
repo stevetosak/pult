@@ -19,19 +19,61 @@ const defaultPort = "22"
 // or an IP address, with a port or without one (22). The Machine has no host
 // key pin until the Operator confirms one: see Connect and PinHostKey.
 func (c *Core) AddMachine(name, address, user string) (store.Machine, error) {
-	name, user = strings.TrimSpace(name), strings.TrimSpace(user)
-	if name == "" || user == "" {
-		return store.Machine{}, invalid(errors.New("a Machine needs a name and a user"))
-	}
-	address, err := withPort(address)
+	f, err := checkFields(name, address, user)
 	if err != nil {
-		return store.Machine{}, invalid(err)
+		return store.Machine{}, err
 	}
-	m := store.Machine{ID: newID(), Name: name, Address: address, User: user, Login: LoginNone}
+	m := store.Machine{ID: newID(), Login: LoginNone}
+	f.apply(&m)
 	if err := c.store.PutMachine(m); err != nil {
 		return store.Machine{}, err
 	}
 	return m, nil
+}
+
+// EditMachine changes a Machine's name, address and user, checked as
+// AddMachine checks them. The host key pin and the Action pins stay: at
+// another address, the pinned key stops a system that is not the Machine
+// (ADR 0007). A changed address or user closes the connection, so the next
+// use connects with the new values.
+func (c *Core) EditMachine(id, name, address, user string) (store.Machine, error) {
+	f, err := checkFields(name, address, user)
+	if err != nil {
+		return store.Machine{}, err
+	}
+	var moved bool
+	m, err := c.changeMachine(id, func(m *store.Machine) {
+		moved = m.Address != f.address || m.User != f.user
+		f.apply(m)
+	})
+	if err != nil {
+		return store.Machine{}, err
+	}
+	if moved {
+		c.closeConn(id)
+	}
+	return m, nil
+}
+
+// fields are the values of a Machine that the Operator types.
+type fields struct{ name, address, user string }
+
+// checkFields trims the values and gives the address its port; a missing
+// value is an invalid input.
+func checkFields(name, address, user string) (fields, error) {
+	name, user = strings.TrimSpace(name), strings.TrimSpace(user)
+	if name == "" || user == "" {
+		return fields{}, invalid(errors.New("a Machine needs a name and a user"))
+	}
+	address, err := withPort(address)
+	if err != nil {
+		return fields{}, invalid(err)
+	}
+	return fields{name, address, user}, nil
+}
+
+func (f fields) apply(m *store.Machine) {
+	m.Name, m.Address, m.User = f.name, f.address, f.user
 }
 
 // withPort returns host:port, with port 22 when the address has none.
@@ -89,12 +131,22 @@ func (c *Core) PinHostKey(id string, key remote.HostKey) error {
 }
 
 func (c *Core) updateMachine(id string, change func(*store.Machine)) error {
+	_, err := c.changeMachine(id, change)
+	return err
+}
+
+// changeMachine changes the stored Machine under the edit lock and returns
+// it as stored.
+func (c *Core) changeMachine(id string, change func(*store.Machine)) (store.Machine, error) {
 	c.edit.Lock()
 	defer c.edit.Unlock()
 	m, err := c.store.Machine(id)
 	if err != nil {
-		return err
+		return store.Machine{}, err
 	}
 	change(&m)
-	return c.store.PutMachine(m)
+	if err := c.store.PutMachine(m); err != nil {
+		return store.Machine{}, err
+	}
+	return m, nil
 }

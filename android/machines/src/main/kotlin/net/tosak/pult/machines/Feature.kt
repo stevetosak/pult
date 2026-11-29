@@ -35,6 +35,14 @@ interface Feature {
     fun wantsWholeScreen(machine: MachineScope): Boolean = false
 
     /**
+     * What the Feature holds open on the Machine, for the Machine's row in
+     * the Machines list, for example "Shell open"; nothing by default. The
+     * list shows it without knowing the Feature.
+     */
+    @Composable
+    fun goingOn(machine: Machine): List<String> = emptyList()
+
+    /**
      * What the Feature shows over the whole Machine screen, title bar
      * included, for example a terminal Run; nothing by default.
      */

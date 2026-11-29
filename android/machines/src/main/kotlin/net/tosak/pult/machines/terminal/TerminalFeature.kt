@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import net.tosak.pult.bridge.Machine
 import net.tosak.pult.bridge.MachineAction
 import net.tosak.pult.machines.Feature
 import net.tosak.pult.machines.MachineScope
@@ -79,6 +80,18 @@ class TerminalFeature(
     override fun TitleActions(machine: MachineScope) {
         val shell = shellOf(machine) ?: return
         HangUpButton(shell, "the Shell") { terminals.close(shell) }
+    }
+
+    /** An open Shell and a terminal Run that goes on, for the Machine's row in the list. */
+    @Composable
+    override fun goingOn(machine: Machine): List<String> {
+        val running by terminals.running.collectAsStateWithLifecycle(emptyList())
+        return running.filter { it.machineId == machine.id }.map { t ->
+            when (val kind = t.kind) {
+                TerminalKind.Shell -> "Shell open"
+                is TerminalKind.Run -> "Running: ${kind.action.action.title}"
+            }
+        }
     }
 
     @Composable

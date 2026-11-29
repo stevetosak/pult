@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/stevetosak/pult/action"
 	"github.com/stevetosak/pult/core"
+	"github.com/stevetosak/pult/core/remote"
 	"github.com/stevetosak/pult/internal/fakepult"
 	"github.com/stevetosak/pult/internal/sshtest"
 )
@@ -506,4 +508,47 @@ func TestHandlesKotlinMadeItselfAreRefused(t *testing.T) {
 	_, err = term.WaitResult()
 	bridged(t, err, CodeInvalid)
 	(&Call{}).Cancel() // does nothing
+}
+
+func TestConnectFaultsHaveTheirCodes(t *testing.T) {
+	f := newFixture(t, sshtest.Config{Refuse: true})
+	_, err := f.core.Connect(f.id).WaitResult()
+	if e := bridged(t, err, CodeLoginRefused); !strings.HasPrefix(e.Message, "login: ") {
+		t.Errorf("message = %q, want the error as it came", e.Message)
+	}
+
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed := l.Addr().String()
+	l.Close()
+	var m machineJSON
+	decode(t, must(f.core.AddMachine("gone", closed, "operator")), &m)
+	_, err = f.core.Connect(m.ID).WaitResult()
+	if e := bridged(t, err, CodeRefused); !strings.HasPrefix(e.Message, "dial tcp") {
+		t.Errorf("message = %q, want the error as it came", e.Message)
+	}
+
+	// Each kind of the Core has its own code.
+	for kind, code := range map[error]string{
+		remote.ErrUnknownHost:  CodeUnknownHost,
+		remote.ErrRefused:      CodeRefused,
+		remote.ErrUnreachable:  CodeUnreachable,
+		remote.ErrTimeout:      CodeTimeout,
+		remote.ErrLoginRefused: CodeLoginRefused,
+	} {
+		bridged(t, toBridge(fmt.Errorf("connect: %w", kind)), code)
+	}
+}
+
+func TestEditMachineThroughTheBridge(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	var m machineJSON
+	decode(t, must(f.core.EditMachine(f.id, "desk", f.server.Addr(), "operator")), &m)
+	if m.Name != "desk" || m.HostKey == nil {
+		t.Errorf("EditMachine = %+v, want the new name and the pinned key", m)
+	}
+	_, err := f.core.EditMachine(f.id, "desk", "", "operator")
+	bridged(t, err, CodeInvalid)
 }

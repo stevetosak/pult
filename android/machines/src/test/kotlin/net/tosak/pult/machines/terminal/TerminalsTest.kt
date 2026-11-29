@@ -7,8 +7,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import net.tosak.pult.bridge.Action
 import net.tosak.pult.bridge.Exit
@@ -89,6 +91,23 @@ class TerminalsTest {
 
         assertEquals(TerminalState.Open, shell.state.value)
         assertEquals("$ ", displays.single().shown.toString())
+    }
+
+    @Test
+    fun runningFollowsEachTerminalUntilItEnds() = runTest(UnconfinedTestDispatcher()) {
+        val seen = mutableListOf<List<OpenTerminal>>()
+        val watch = launch { terminals.running.collect { seen += it } }
+        val shell = terminals.shell("m1")
+        val shellSession = session
+        val run = terminals.startRun("m2", unlock, emptyMap())
+
+        assertEquals(listOf(shell, run), seen.last())
+        shellSession.end.complete(Exit(0))
+        assertEquals(listOf(run), seen.last())
+        assertEquals(listOf(shell, run), terminals.open.value)
+        terminals.close(run)
+        assertEquals(emptyList<OpenTerminal>(), seen.last())
+        watch.cancel()
     }
 
     @Test

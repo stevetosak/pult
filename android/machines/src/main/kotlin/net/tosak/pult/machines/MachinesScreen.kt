@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -34,6 +35,7 @@ import net.tosak.pult.bridge.Machine
 @Composable
 fun MachinesScreen(
     model: MachinesViewModel,
+    features: List<Feature>,
     onAdd: () -> Unit,
     onOpen: (Machine) -> Unit,
 ) {
@@ -58,15 +60,23 @@ fun MachinesScreen(
                     TextButton(onClick = model::refresh) { Text("Retry") }
                 }
                 is MachinesState.Loaded -> if (s.machines.isEmpty()) {
-                    Text(
-                        "No Machines yet",
-                        Modifier.align(Alignment.Center),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column(
+                        Modifier.align(Alignment.Center).padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text(
+                            "No Machines yet",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = onAdd) { Text("Add a Machine") }
+                    }
                 } else {
                     LazyColumn {
-                        items(s.machines, key = { it.id }) { m -> MachineRow(m, onClick = { onOpen(m) }) }
+                        items(s.machines, key = { it.id }) { m ->
+                            MachineRow(m, goingOn = features.flatMap { it.goingOn(m) }, onClick = { onOpen(m) })
+                        }
                     }
                 }
             }
@@ -74,13 +84,21 @@ fun MachinesScreen(
     }
 }
 
+/** A Machine, its login, and what its Features hold open on it ([goingOn]). */
 @Composable
-private fun MachineRow(machine: Machine, onClick: () -> Unit) {
+private fun MachineRow(machine: Machine, goingOn: List<String>, onClick: () -> Unit) {
     ListItem(
         onClick = onClick,
         supportingContent = {
             Column {
                 Text("${machine.user}@${machine.address}", style = MonoStyle)
+                if (goingOn.isNotEmpty()) {
+                    Text(
+                        goingOn.joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LocalStateColors.current.ok,
+                    )
+                }
                 if (machine.hostKey == null) {
                     Text(
                         "Host key not confirmed",
