@@ -51,7 +51,7 @@ before the terminal's focus mode, which uses it. The phone checks come in
 three batches, after the terminal (steps 1–4), after the Actions and the Pin
 dialog (steps 5–7), and at the end, so that each batch needs one install.
 
-- [ ] The theme covers every colour slot: every slot of the Material 3 scheme
+- [x] The theme covers every colour slot: every slot of the Material 3 scheme
       comes from the tosak tokens, so no baseline purple shows; an unselected
       tab uses onSurfaceVariant; the extra keys and the Secret field always
       take the terminal's dark colours; the terminal draws the ink
@@ -60,7 +60,7 @@ dialog (steps 5–7), and at the end, so that each batch needs one install.
       #C50677, ok #007731, warn #935700, stop #C52201, each 5:1 or more on
       paper-2), fills keep the bright tokens, and the app still follows the
       system setting. Remove and Hang up use the stop colour.
-- [ ] A Feature fills the title bar: the Feature interface gets a slot for
+- [x] A Feature fills the title bar: the Feature interface gets a slot for
       title bar actions, shown while its tab is selected; the Actions tab
       puts History there and its chip row goes, the Terminal tab puts the
       Shell's hang-up there and its header row goes; the tabs show text only.
