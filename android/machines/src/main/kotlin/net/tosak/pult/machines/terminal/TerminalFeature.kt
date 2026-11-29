@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.tosak.pult.bridge.MachineAction
 import net.tosak.pult.machines.Feature
 import net.tosak.pult.machines.MachineScope
+import net.tosak.pult.machines.actions.RunsAgain
 import net.tosak.pult.machines.actions.TerminalRuns
 
 /**
@@ -35,7 +36,10 @@ import net.tosak.pult.machines.actions.TerminalRuns
  * process, so they go on when the tab or the Machine's screen closes; only a
  * hang-up ends them, and it asks first.
  */
-class TerminalFeature(private val terminals: Terminals) : Feature, TerminalRuns {
+class TerminalFeature(
+    private val terminals: Terminals,
+    private val runsAgain: RunsAgain? = null,
+) : Feature, TerminalRuns {
     override val id = "terminal"
     override val title = "Terminal"
 
@@ -55,7 +59,7 @@ class TerminalFeature(private val terminals: Terminals) : Feature, TerminalRuns 
             return
         }
         TerminalView(shell, endedActions = {
-            TextButton(onClick = {
+            Button(onClick = {
                 terminals.close(shell)
                 terminals.shell(machine.machine.id)
             }) { Text("Open again") }
@@ -87,14 +91,21 @@ class TerminalFeature(private val terminals: Terminals) : Feature, TerminalRuns 
     override fun Overlay(machine: MachineScope) {
         val open by terminals.open.collectAsStateWithLifecycle()
         val run = open.lastOrNull { it.machineId == machine.machine.id && it.kind is TerminalKind.Run } ?: return
-        val action = (run.kind as TerminalKind.Run).action.action
+        val kind = run.kind as TerminalKind.Run
+        val action = kind.action.action
         var askHangUp by remember(run) { mutableStateOf(false) }
         BackHandler { if (run.running) askHangUp = true else terminals.close(run) }
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Header(action.title) { HangUpButton(run, action.title) { terminals.close(run) } }
                 TerminalView(run, endedActions = {
-                    TextButton(onClick = { terminals.close(run) }) { Text("Close") }
+                    if (runsAgain != null) {
+                        TextButton(onClick = {
+                            terminals.close(run)
+                            runsAgain.runAgain(machine.machine.id, action.id, kind.values)
+                        }) { Text("Run again") }
+                    }
+                    Button(onClick = { terminals.close(run) }) { Text("Close") }
                 })
             }
         }

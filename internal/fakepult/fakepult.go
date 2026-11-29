@@ -39,6 +39,7 @@ type Machine struct {
 	mu       sync.Mutex
 	actions  []action.Action
 	commands []string
+	sizes    []sshtest.Size
 	// Started receives the id of each Action as its run starts.
 	Started chan string
 }
@@ -61,6 +62,14 @@ func (m *Machine) Received() []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.Clone(m.commands)
+}
+
+// StartSizes returns the terminal size of each terminal Run as it started,
+// the size a program that reads it once at its start (pinentry) draws for.
+func (m *Machine) StartSizes() []sshtest.Size {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.sizes)
 }
 
 // Handle is the sshtest handler.
@@ -87,6 +96,11 @@ func (m *Machine) Handle(s *sshtest.Session) sshtest.Exit {
 	values := map[string]string{}
 	if len(args) == 7 {
 		values, _ = action.DecodeValues(args[6])
+	}
+	if s.PTY != nil {
+		m.mu.Lock()
+		m.sizes = append(m.sizes, s.PTY.Size)
+		m.mu.Unlock()
 	}
 	m.Started <- args[2]
 	switch args[2] {

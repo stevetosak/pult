@@ -89,3 +89,15 @@ set from the tokens, and the things on a terminal (its extra keys, the Secret
 field and its end bar) take the dark scheme whatever the setting. A unit test
 holds both rules: no slot keeps Material's baseline value, and text reaches
 4.5:1 on its surface.
+
+## Amendment, 2026-11-29: the terminal falls back to a symbol font
+
+Spline Sans Mono has no Nerd Font glyphs, so the arrows and icons of a shell
+prompt showed as boxes. The terminal's Typeface falls back from it to Symbols
+Nerd Font Mono of Nerd Fonts v3.5.1, a font of icons only, and then to the
+system's monospace; termlib shapes with that chain and scales a glyph wider
+than its cell into the cell. The theme's mono font stays, every Nerd glyph
+works, and the APK carries 2.6 MB more before compression. A subset of the
+symbol font would have been a few KB but needs a build tool and leaves gaps
+that show one tool at a time; JetBrains Mono Nerd Font would have replaced
+the theme's font at about 5 MB for two weights.

@@ -74,7 +74,7 @@ dialog (steps 5–7), and at the end, so that each batch needs one install.
       terminal Run's screen covers the title bar too, so it has one title
       row. A Feature asks through one member of its interface, so a later
       Feature can use it.
-- [ ] The terminal fits the phone: a terminal opens only after its component
+- [x] The terminal fits the phone: a terminal opens only after its component
       reports its first size (with a short timeout), so a program that reads
       the size once at its start, as pinentry does, draws to fit, and the
       cause is proven before the change. The Secret field opens on demand

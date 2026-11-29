@@ -8,9 +8,14 @@ enum class ExtraKey(val label: String) {
     ESC("Esc"),
     TAB("Tab"),
     LEFT("←"),
-    DOWN("↓"),
     UP("↑"),
+    DOWN("↓"),
     RIGHT("→"),
+    ;
+
+    companion object {
+        val arrows = listOf(LEFT, UP, DOWN, RIGHT)
+    }
 }
 
 /**
