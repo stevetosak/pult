@@ -94,7 +94,7 @@ dialog (steps 5–7), and at the end, so that each batch needs one install.
       or changed Action shows a small mark in the warn colour and keeps its
       description, and its first tap still opens the Pin dialog; the list
       reloads by pull to refresh and when the app comes back to the front.
-- [ ] A Run's result can be used again: the output sheet offers Run again
+- [x] A Run's result can be used again: the output sheet offers Run again
       (through the form, the pin and the confirm steps) and Copy, and fits
       its content; a History row opens its output while the app's process
       still holds it, and says "Output not kept" otherwise.

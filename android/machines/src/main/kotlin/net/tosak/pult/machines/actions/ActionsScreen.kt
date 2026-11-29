@@ -218,7 +218,13 @@ private fun History(state: ActionsState, model: ActionsViewModel) {
                     item(key = "empty") { Text("No Runs yet.", Modifier.padding(24.dp)) }
                 }
                 groupedItems(history, key = { it.id }) { run, shapes ->
-                    HistoryRow(run, titles[run.action] ?: run.action, shapes, onRunAgain = { model.runAgain(run) })
+                    HistoryRow(
+                        run,
+                        titles[run.action] ?: run.action,
+                        shapes,
+                        onOpen = { model.openRun(run) },
+                        onRunAgain = { model.runAgain(run) },
+                    )
                 }
             }
         }
@@ -226,9 +232,10 @@ private fun History(state: ActionsState, model: ActionsViewModel) {
 }
 
 @Composable
-private fun HistoryRow(run: Run, title: String, shapes: ListItemShapes, onRunAgain: () -> Unit) {
+private fun HistoryRow(run: Run, title: String, shapes: ListItemShapes, onOpen: () -> Unit, onRunAgain: () -> Unit) {
     val colors = LocalStateColors.current
     ListItem(
+        onClick = onOpen,
         shapes = shapes,
         supportingContent = {
             Column {

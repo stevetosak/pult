@@ -24,10 +24,13 @@ const (
 	Stderr = 2
 )
 
-// Output receives the output of an output Run. Kotlin implements it. Its calls
-// come on a Go thread, one at a time; data is valid only during the call, so
-// Kotlin copies what it keeps.
+// Output receives an output Run. Kotlin implements it. Its calls come on a Go
+// thread, one at a time; data is valid only during the call, so Kotlin copies
+// what it keeps.
 type Output interface {
+	// Started gets the Run's id in the history before its command starts, so
+	// the app can open the output of a Run of the history.
+	Started(runID string) error
 	Write(stream int, data []byte) error
 }
 
@@ -49,6 +52,17 @@ var errCallback = errors.New("the app's output callback failed")
 type outputs struct {
 	mu  sync.Mutex
 	out Output
+}
+
+// started passes the Run's id to Kotlin. A failure there loses only the link
+// from the history to this output; the Run goes on.
+func (o *outputs) started(runID string) {
+	defer recoverCallback(new(error))
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.out != nil {
+		_ = o.out.Started(runID)
+	}
 }
 
 func (o *outputs) writer(stream int) *streamWriter {

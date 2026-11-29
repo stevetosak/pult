@@ -253,6 +253,19 @@ class ActionsViewModel(
     /** Run again: the form filled with that Run's values; the pin and confirm steps still apply. */
     fun runAgain(run: Run) = runAgain(run.action, run.params)
 
+    /** A tap on a Run of the history opens its output while the app still holds it. */
+    fun openRun(run: Run) {
+        val held = runs.output(run.id) ?: return notice(OUTPUT_NOT_KEPT)
+        _state.update { it.copy(sheet = Sheet.Output(held)) }
+    }
+
+    /** Run again from the output sheet: the sheet closes and the form opens with the Run's values. */
+    fun runShownAgain() {
+        val run = (_state.value.sheet as? Sheet.Output)?.run ?: return
+        closeSheet()
+        runAgain(run.action.action.id, run.values)
+    }
+
     /**
      * Opens the form of [actionId] filled with [values], through the pin and
      * confirm steps; it never runs at once (ADR 0007).
@@ -304,6 +317,9 @@ class ActionsViewModel(
     private fun notice(text: String) = _state.update { it.copy(notice = text) }
 
     companion object {
+        /** A Run of the history whose output the app no longer holds, or never held (a terminal Run). */
+        const val OUTPUT_NOT_KEPT = "Output not kept"
+
         /** The form's first values: the file's defaults, never the last Run's (ADR 0007). */
         fun defaults(action: MachineAction): Map<String, String> = action.action.params.associate { p ->
             p.name to (p.default ?: when (p.type) {

@@ -35,7 +35,10 @@ sealed interface RunEnd {
     data class Refused(val error: PultError) : RunEnd
 }
 
-data class RunOutput(val segments: List<Segment> = emptyList(), val end: RunEnd? = null)
+data class RunOutput(val segments: List<Segment> = emptyList(), val end: RunEnd? = null) {
+    /** The output as one text, both streams in the order they came. */
+    val text: String get() = segments.joinToString("") { it.text }
+}
 
 /** An output Run that the app holds while it goes on and until the Operator has seen its end. */
 class OutputRun internal constructor(
@@ -48,6 +51,11 @@ class OutputRun internal constructor(
     val output: StateFlow<RunOutput> = _output.asStateFlow()
     internal var job: Job? = null
 
+    /** The Run's id in the history ([net.tosak.pult.bridge.Run.id]), once the Core has started it. */
+    @Volatile
+    var historyId: String? = null
+        internal set
+
     val running: Boolean get() = output.value.end == null
 
     /** Stops the Run; its end then reads as stopped. */
@@ -59,18 +67,30 @@ class OutputRun internal constructor(
 /**
  * The output Runs of the app (ADR 0007: a Run belongs to the app, not to its
  * screen). They run in [scope], which lives as long as the app's process, so a
- * Run goes on when its sheet or the Machine's screen closes.
+ * Run goes on when its sheet or the Machine's screen closes. The output of the
+ * newest [keep] Runs stays in memory, so the history can show it; it is never
+ * written to disk.
  */
-class OutputRuns(private val core: PultCore, private val scope: CoroutineScope) {
+class OutputRuns(
+    private val core: PultCore,
+    private val scope: CoroutineScope,
+    private val keep: Int = KEEP,
+) {
     private val ids = AtomicLong()
     private val _runs = MutableStateFlow<List<OutputRun>>(emptyList())
+    private val kept = MutableStateFlow<List<OutputRun>>(emptyList())
 
     /** The Runs that go on, and those that ended and are not dismissed. */
     val runs: StateFlow<List<OutputRun>> = _runs.asStateFlow()
 
+    /** The Run of the history with this id, while the app still holds its output. */
+    fun output(historyId: String): OutputRun? =
+        (_runs.value + kept.value).firstOrNull { it.historyId == historyId }
+
     fun start(machineId: String, action: MachineAction, values: Map<String, String>): OutputRun {
         val run = OutputRun(ids.incrementAndGet(), machineId, action, values)
         _runs.update { it + run }
+        kept.update { (it + run).takeLast(keep) }
         val sink = OutputSink(run)
         run.job = scope.launch {
             val end = try {
@@ -94,14 +114,22 @@ class OutputRuns(private val core: PultCore, private val scope: CoroutineScope) 
             sink.flush()
             run._output.update { it.copy(end = end) }
             // A refused Run never started; nothing is left to see.
-            if (end is RunEnd.Refused) dismiss(run)
+            if (end is RunEnd.Refused) {
+                dismiss(run)
+                kept.update { it - run }
+            }
         }
         return run
     }
 
-    /** Forgets a Run that ended; one that goes on stays. */
+    /** The Operator has seen a Run that ended: its row's mark goes; its output stays kept. */
     fun dismiss(run: OutputRun) {
         if (!run.running) _runs.update { it - run }
+    }
+
+    companion object {
+        /** How many Runs' output the app keeps; each holds at most 100 000 characters. */
+        const val KEEP = 20
     }
 }
 
@@ -115,6 +143,10 @@ private class OutputSink(private val run: OutputRun) : OutputListener {
         OutputListener.STDOUT to StreamDecoder(),
         OutputListener.STDERR to StreamDecoder(),
     )
+
+    override fun onStarted(runId: String) {
+        run.historyId = runId
+    }
 
     override fun onOutput(stream: Int, data: ByteArray) {
         val decoder = decoders[stream] ?: return

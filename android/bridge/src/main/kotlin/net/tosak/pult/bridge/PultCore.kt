@@ -13,8 +13,11 @@ fun interface BannerListener {
     fun onBanner(machineId: String, text: String)
 }
 
-/** Receives the output of an output Run, on a Go thread, one call at a time. */
+/** Receives an output Run, on a Go thread, one call at a time. */
 fun interface OutputListener {
+    /** The Run's id in the history ([Run.id]), before its command starts. */
+    fun onStarted(runId: String) {}
+
     /** [data] is valid only during the call. [stream] is [STDOUT] or [STDERR]. */
     fun onOutput(stream: Int, data: ByteArray)
 
@@ -145,9 +148,7 @@ private class BridgeCore(private val core: mobile.Core) : PultCore {
         values: Map<String, String>,
         output: OutputListener,
     ): Exit {
-        val call = core.run(machineId, action.raw.toString(), encodeValues(values)) { stream, data ->
-            output.onOutput(stream.toInt(), data)
-        }
+        val call = core.run(machineId, action.raw.toString(), encodeValues(values), adapt(output))
         return BridgeJson.decodeFromString(Exit.serializer(), awaitHandle(call::waitResult, call::cancel))
     }
 
@@ -178,6 +179,11 @@ private class BridgeCore(private val core: mobile.Core) : PultCore {
 
 private fun encodeValues(values: Map<String, String>): String =
     BridgeJson.encodeToString(MapSerializer(String.serializer(), String.serializer()), values)
+
+private fun adapt(listener: OutputListener) = object : mobile.Output {
+    override fun started(runID: String) = listener.onStarted(runID)
+    override fun write(stream: Long, data: ByteArray) = listener.onOutput(stream.toInt(), data)
+}
 
 private fun adapt(listener: TerminalListener) = object : mobile.TerminalOutput {
     override fun opened() = listener.onOpened()
