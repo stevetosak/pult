@@ -3,6 +3,7 @@ package net.tosak.pult.machines
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -185,11 +186,21 @@ private fun KeyChanged(c: Connection.KeyChanged, onRemove: () -> Unit, modifier:
     }
 }
 
+/**
+ * A key as `pult host-key` prints it: the algorithm, then the hash in groups
+ * of four, which wrap only between groups so each one is read whole.
+ */
 @Composable
 private fun KeyText(key: HostKey) {
-    Column {
-        Text(key.algorithm, style = MonoStyle)
-        Text(key.fingerprint, style = MonoStyle)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("${key.algorithm} SHA256", style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (key.groups.isEmpty()) {
+            Text(key.fingerprint, style = MonoStyle)
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                key.groups.forEach { Text(it, style = MaterialTheme.typography.bodyLarge.merge(MonoStyle)) }
+            }
+        }
     }
 }
 

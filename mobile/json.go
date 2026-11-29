@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/stevetosak/pult/action"
 	"github.com/stevetosak/pult/core"
 	"github.com/stevetosak/pult/core/remote"
 	"github.com/stevetosak/pult/core/store"
+	"github.com/stevetosak/pult/fingerprint"
 )
 
 // The JSON values the Bridge returns. They are the Bridge's own contract with
@@ -28,7 +30,10 @@ type machineJSON struct {
 type hostKeyJSON struct {
 	Algorithm   string `json:"algorithm"`
 	Fingerprint string `json:"fingerprint"`
-	Wire        []byte `json:"wire"` // the SSH wire form, base64 in JSON
+	// Groups is the fingerprint's hash in the groups that pult host-key
+	// prints too, for the Operator to compare.
+	Groups []string `json:"groups"`
+	Wire   []byte   `json:"wire"` // the SSH wire form, base64 in JSON
 }
 
 type machineActionJSON struct {
@@ -61,7 +66,8 @@ type exitJSON struct {
 }
 
 func newHostKeyJSON(k remote.HostKey) *hostKeyJSON {
-	return &hostKeyJSON{Algorithm: k.Algorithm, Fingerprint: k.Fingerprint(), Wire: k.Wire()}
+	fp := k.Fingerprint()
+	return &hostKeyJSON{Algorithm: k.Algorithm, Fingerprint: fp, Groups: fingerprint.Groups(fp), Wire: k.Wire()}
 }
 
 func newMachineJSON(m store.Machine) (machineJSON, error) {
@@ -120,7 +126,7 @@ func decodeValues(text string) (map[string]string, error) {
 }
 
 // decodeHostKey reads a key Kotlin passes back and checks that its
-// fingerprint is the key's own.
+// fingerprint and groups are the key's own.
 func decodeHostKey(text string) (remote.HostKey, error) {
 	var k hostKeyJSON
 	if err := decodeStrict("host key", text, &k); err != nil {
@@ -132,6 +138,9 @@ func decodeHostKey(text string) (remote.HostKey, error) {
 	}
 	if key.Fingerprint() != k.Fingerprint {
 		return remote.HostKey{}, invalidf("host key: fingerprint %s is not the key's own (%s)", k.Fingerprint, key.Fingerprint())
+	}
+	if !slices.Equal(k.Groups, fingerprint.Groups(k.Fingerprint)) {
+		return remote.HostKey{}, invalidf("host key: groups %q are not the fingerprint's own", k.Groups)
 	}
 	return key, nil
 }

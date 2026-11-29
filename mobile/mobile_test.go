@@ -203,11 +203,17 @@ func TestPinHostKeyRefusesAKeyKotlinChanged(t *testing.T) {
 	_, err = c.Connect(m.ID).WaitResult()
 	key := *bridged(t, err, CodeUnpinned).Key
 
+	if got := strings.Join(key.Groups, ""); "SHA256:"+got != key.Fingerprint || len(key.Groups[0]) != 4 {
+		t.Errorf("groups %q do not spell the fingerprint %s in fours", key.Groups, key.Fingerprint)
+	}
 	other := key
 	other.Fingerprint = "SHA256:AAAA"
+	regrouped := key
+	regrouped.Groups = append([]string{key.Groups[1], key.Groups[0]}, key.Groups[2:]...)
 	extra := strings.Replace(string(mustJSON(t, key)), "{", `{"note":"x",`, 1)
 	for name, text := range map[string]string{
 		"another fingerprint": string(mustJSON(t, other)),
+		"other groups":        string(mustJSON(t, regrouped)),
 		"an unknown field":    extra,
 		"not JSON":            "ssh-ed25519",
 	} {

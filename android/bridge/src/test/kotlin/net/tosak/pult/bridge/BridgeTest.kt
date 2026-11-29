@@ -18,12 +18,14 @@ class PultErrorTest {
 
     @Test
     fun unpinnedKeepsTheKeyAsItCame() {
-        val key = """{"algorithm":"ssh-ed25519","fingerprint":"SHA256:abc","wire":"AAAAC3Nz"}"""
+        val key = """{"algorithm":"ssh-ed25519","fingerprint":"SHA256:abcdef","groups":["abcd","ef"],"wire":"AAAAC3Nz"}"""
         val e = error("""{"code":"unpinned","message":"host key not confirmed yet","key":$key}""")
         e as PultError.Unpinned
-        assertEquals("SHA256:abc", e.key.fingerprint)
+        assertEquals("SHA256:abcdef", e.key.fingerprint)
+        assertEquals(listOf("abcd", "ef"), e.key.groups)
         // The key goes back to PinHostKey with every field, the wire form too.
         assertEquals("AAAAC3Nz", e.rawKey["wire"].toString().trim('"'))
+        assertEquals("""["abcd","ef"]""", e.rawKey["groups"].toString())
     }
 
     @Test
