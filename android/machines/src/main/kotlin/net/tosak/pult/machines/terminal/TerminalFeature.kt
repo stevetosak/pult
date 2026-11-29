@@ -3,9 +3,12 @@ package net.tosak.pult.machines.terminal
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +61,14 @@ class TerminalFeature(private val terminals: Terminals) : Feature, TerminalRuns 
             }) { Text("Open again") }
         })
     }
+
+    /**
+     * The Shell takes the whole screen while the keyboard is open, so it
+     * shows more lines; Back closes the keyboard and the bars come back.
+     */
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable
+    override fun wantsWholeScreen(machine: MachineScope): Boolean = shellOf(machine) != null && WindowInsets.isImeVisible
 
     /** The Shell's hang-up, in the title bar while a Shell is open. */
     @Composable

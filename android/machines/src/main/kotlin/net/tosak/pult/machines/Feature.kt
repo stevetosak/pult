@@ -27,8 +27,16 @@ interface Feature {
     fun TitleActions(machine: MachineScope) = Unit
 
     /**
-     * What the Feature shows over all the tabs while it needs the whole
-     * screen, for example a terminal Run; nothing by default.
+     * Whether the Feature takes the whole Machine screen now, without its
+     * title bar and tab row, for example the Shell while the keyboard is
+     * open; never by default.
+     */
+    @Composable
+    fun wantsWholeScreen(machine: MachineScope): Boolean = false
+
+    /**
+     * What the Feature shows over the whole Machine screen, title bar
+     * included, for example a terminal Run; nothing by default.
      */
     @Composable
     fun Overlay(machine: MachineScope) = Unit

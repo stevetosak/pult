@@ -58,50 +58,54 @@ fun MachineScreen(
     val scope = state.machine?.let { remember(it, core) { MachineScope(it, core) } }
     val available = state.machine?.let { m -> remember(m, features) { features.filter { it.isAvailable(m) } } }.orEmpty()
     val current = available.getOrNull(selected) ?: available.firstOrNull()
+    val connected = scope?.takeIf { state.connection == Connection.Connected }
+    val whole = connected != null && current?.wantsWholeScreen(connected) == true
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(state.machine?.name ?: "") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-                actions = {
-                    if (state.connection == Connection.Connected && scope != null) current?.TitleActions(scope)
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; askRemove = true })
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                if (!whole) TopAppBar(
+                    title = { Text(state.machine?.name ?: "") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    },
+                    actions = {
+                        if (connected != null) current?.TitleActions(connected)
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; askRemove = true })
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                when (val c = state.connection) {
+                    Connection.Connecting -> Column(
+                        Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator()
+                        TextButton(onClick = onBack) { Text("Cancel") }
                     }
-                },
-            )
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            when (val c = state.connection) {
-                Connection.Connecting -> Column(
-                    Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    CircularProgressIndicator()
-                    TextButton(onClick = onBack) { Text("Cancel") }
-                }
-                is Connection.Unpinned -> HostKeyDialog(c.key, onTrust = model::trust, onCancel = onBack)
-                is Connection.KeyChanged -> KeyChanged(c, onRemove = { askRemove = true }, Modifier.align(Alignment.Center))
-                is Connection.Failed -> Column(
-                    Modifier.align(Alignment.Center).padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(c.message, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = model::connect) { Text("Retry") }
-                }
-                Connection.Connected -> if (scope != null) {
-                    FeatureTabs(scope, available, current, onSelect = { selected = it })
-                    available.forEach { it.Overlay(scope) }
+                    is Connection.Unpinned -> HostKeyDialog(c.key, onTrust = model::trust, onCancel = onBack)
+                    is Connection.KeyChanged -> KeyChanged(c, onRemove = { askRemove = true }, Modifier.align(Alignment.Center))
+                    is Connection.Failed -> Column(
+                        Modifier.align(Alignment.Center).padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(c.message, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = model::connect) { Text("Retry") }
+                    }
+                    Connection.Connected -> if (connected != null) {
+                        FeatureTabs(connected, available, current, showTabs = !whole, onSelect = { selected = it })
+                    }
                 }
             }
         }
+        if (connected != null) available.forEach { it.Overlay(connected) }
     }
 
     if (askRemove) {
@@ -164,7 +168,13 @@ private fun KeyText(key: HostKey) {
 }
 
 @Composable
-private fun FeatureTabs(scope: MachineScope, features: List<Feature>, current: Feature?, onSelect: (Int) -> Unit) {
+private fun FeatureTabs(
+    scope: MachineScope,
+    features: List<Feature>,
+    current: Feature?,
+    showTabs: Boolean,
+    onSelect: (Int) -> Unit,
+) {
     if (current == null) {
         Box(Modifier.fillMaxSize()) {
             Text("Connected", Modifier.align(Alignment.Center), color = LocalStateColors.current.ok)
@@ -172,7 +182,7 @@ private fun FeatureTabs(scope: MachineScope, features: List<Feature>, current: F
         return
     }
     Column {
-        PrimaryTabRow(selectedTabIndex = features.indexOf(current)) {
+        if (showTabs) PrimaryTabRow(selectedTabIndex = features.indexOf(current)) {
             features.forEachIndexed { i, f ->
                 Tab(
                     selected = f == current,

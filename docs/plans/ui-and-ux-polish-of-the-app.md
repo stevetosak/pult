@@ -67,7 +67,7 @@ dialog (steps 5–7), and at the end, so that each batch needs one install.
       The history and terminal icons are Material Symbols vector files in
       `:base`, not the extended icon library. An amendment to ADR 0007
       records the slot.
-- [ ] The terminal takes the screen while the keyboard is open: the Machine
+- [x] The terminal takes the screen while the keyboard is open: the Machine
       screen hides its title bar and tab row while the selected Feature asks
       for the whole screen, and the Terminal tab asks for it while the
       keyboard is open; Back closes the keyboard and the bars come back. A
