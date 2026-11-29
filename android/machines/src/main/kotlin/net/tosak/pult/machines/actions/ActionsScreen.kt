@@ -1,9 +1,8 @@
 package net.tosak.pult.machines.actions
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -54,16 +52,11 @@ fun ActionsScreen(model: ActionsViewModel, machineName: String, onTerminal: (Ter
     }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !state.showHistory, onClick = { model.showHistory(false) }, label = { Text("Actions") })
-                FilterChip(selected = state.showHistory, onClick = { model.showHistory(true) }, label = { Text("History") })
-            }
-            if (state.showHistory) {
-                History(state, model)
-            } else {
-                Actions(state, model)
-            }
+        if (state.showHistory) {
+            BackHandler { model.showHistory(false) }
+            History(state, model)
+        } else {
+            Actions(state, model)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
@@ -89,20 +82,24 @@ private fun Actions(state: ActionsState, model: ActionsViewModel) {
             LazyColumn {
                 state.groups.forEach { group ->
                     if (group.name.isNotEmpty()) {
-                        item(key = "group:${group.name}") {
-                            Text(
-                                group.name,
-                                Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
+                        item(key = "group:${group.name}") { Heading(group.name) }
                     }
                     items(group.rows, key = { it.action.action.id }) { row -> ActionRowItem(row, onTap = { model.tap(row.action) }) }
                 }
             }
         }
     }
+}
+
+/** The heading of a group of Actions, or of the History. */
+@Composable
+private fun Heading(text: String) {
+    Text(
+        text,
+        Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+    )
 }
 
 @Composable
@@ -151,6 +148,14 @@ internal fun EndText(end: RunEnd) {
 
 @Composable
 private fun History(state: ActionsState, model: ActionsViewModel) {
+    Column(Modifier.fillMaxSize()) {
+        Heading("History")
+        HistoryList(state, model)
+    }
+}
+
+@Composable
+private fun HistoryList(state: ActionsState, model: ActionsViewModel) {
     val history = state.history
     when {
         state.historyError != null -> Column(Modifier.padding(24.dp)) {

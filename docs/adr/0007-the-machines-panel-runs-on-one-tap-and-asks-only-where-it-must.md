@@ -93,3 +93,16 @@ capture those screens with `adb screencap` while the app is debugged. The cost
 is that terminal output can reach such captures in a debug build; the Secret
 field stays a masked password field. A release build blocks screenshots as
 before.
+
+## Amendment, 2026-11-29: a Feature fills the title bar
+
+The way into the History moved from a row of chips in the Actions tab to a
+toggle in the Machine screen's title bar, and the Shell's hang-up moved there
+from a header row of its own. The Feature interface has a slot for title bar
+actions, which the screen shows while that Feature's tab is selected, before
+its own menu. The amendment of 2026-11-28 kept the History out of the menu
+because a menu item would tie the screen to one Feature; the slot keeps that
+rule, since the screen calls the selected Feature's slot and knows none of
+them. The tabs show their names only, which two tabs need, and the row is a
+third shorter. Each of the two rows took about 6% of the screen's height above
+the list or the terminal.

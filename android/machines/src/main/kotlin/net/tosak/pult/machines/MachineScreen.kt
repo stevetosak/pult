@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,7 +53,11 @@ fun MachineScreen(
     val state by model.state.collectAsStateWithLifecycle()
     var menu by rememberSaveable { mutableStateOf(false) }
     var askRemove by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(state.removed) { if (state.removed) onBack() }
+    val scope = state.machine?.let { remember(it, core) { MachineScope(it, core) } }
+    val available = state.machine?.let { m -> remember(m, features) { features.filter { it.isAvailable(m) } } }.orEmpty()
+    val current = available.getOrNull(selected) ?: available.firstOrNull()
 
     Scaffold(
         topBar = {
@@ -62,6 +67,7 @@ fun MachineScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
+                    if (state.connection == Connection.Connected && scope != null) current?.TitleActions(scope)
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; askRemove = true })
@@ -90,10 +96,8 @@ fun MachineScreen(
                     Text(c.message, color = MaterialTheme.colorScheme.error)
                     TextButton(onClick = model::connect) { Text("Retry") }
                 }
-                Connection.Connected -> state.machine?.let { machine ->
-                    val scope = MachineScope(machine, core)
-                    val available = features.filter { it.isAvailable(machine) }
-                    FeatureTabs(scope, available)
+                Connection.Connected -> if (scope != null) {
+                    FeatureTabs(scope, available, current, onSelect = { selected = it })
                     available.forEach { it.Overlay(scope) }
                 }
             }
@@ -160,26 +164,24 @@ private fun KeyText(key: HostKey) {
 }
 
 @Composable
-private fun FeatureTabs(scope: MachineScope, features: List<Feature>) {
-    if (features.isEmpty()) {
+private fun FeatureTabs(scope: MachineScope, features: List<Feature>, current: Feature?, onSelect: (Int) -> Unit) {
+    if (current == null) {
         Box(Modifier.fillMaxSize()) {
             Text("Connected", Modifier.align(Alignment.Center), color = LocalStateColors.current.ok)
         }
         return
     }
-    var selected by rememberSaveable { mutableIntStateOf(0) }
     Column {
-        PrimaryTabRow(selectedTabIndex = selected) {
+        PrimaryTabRow(selectedTabIndex = features.indexOf(current)) {
             features.forEachIndexed { i, f ->
                 Tab(
-                    selected = i == selected,
-                    onClick = { selected = i },
+                    selected = f == current,
+                    onClick = { onSelect(i) },
                     text = { Text(f.title) },
-                    icon = { Icon(f.icon, contentDescription = null) },
                     unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        features[selected.coerceIn(features.indices)].Content(scope)
+        current.Content(scope)
     }
 }
