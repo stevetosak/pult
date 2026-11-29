@@ -4,10 +4,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.tosak.pult.bridge.MachineAction
@@ -112,6 +118,16 @@ class Terminals(
 ) {
     private val _open = MutableStateFlow<List<OpenTerminal>>(emptyList())
     val open: StateFlow<List<OpenTerminal>> = _open.asStateFlow()
+
+    /** The terminals that go on: [open] without the ended ones, as each one ends. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val running: Flow<List<OpenTerminal>> = open.flatMapLatest { all ->
+        if (all.isEmpty()) {
+            flowOf(emptyList())
+        } else {
+            combine(all.map { t -> t.state.map { s -> t.takeIf { s !is TerminalState.Ended } } }) { it.filterNotNull() }
+        }
+    }
 
     fun shellOf(machineId: String): OpenTerminal? = find(machineId) { it is TerminalKind.Shell }
     fun runOf(machineId: String): OpenTerminal? = find(machineId) { it is TerminalKind.Run }

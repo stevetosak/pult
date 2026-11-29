@@ -60,6 +60,9 @@ interface TerminalSession {
 interface PultCore {
     suspend fun machines(): List<Machine>
     suspend fun addMachine(name: String, address: String, user: String): Machine
+
+    /** Changes the Machine's name, address and user; its host key and Action pins stay. */
+    suspend fun editMachine(id: String, name: String, address: String, user: String): Machine
     suspend fun removeMachine(id: String)
 
     /** Pins the key of an [PultError.Unpinned] error, unchanged. */
@@ -117,6 +120,10 @@ private class BridgeCore(private val core: mobile.Core) : PultCore {
 
     override suspend fun addMachine(name: String, address: String, user: String): Machine = local {
         BridgeJson.decodeFromString(Machine.serializer(), core.addMachine(name, address, user))
+    }
+
+    override suspend fun editMachine(id: String, name: String, address: String, user: String): Machine = local {
+        BridgeJson.decodeFromString(Machine.serializer(), core.editMachine(id, name, address, user))
     }
 
     override suspend fun removeMachine(id: String) = local { core.removeMachine(id) }

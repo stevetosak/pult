@@ -32,6 +32,13 @@ class FakeCore : PultCore {
         return Machine(id = "m${machines.size + 1}", name = name, address = address, user = user).also(machines::add)
     }
 
+    override suspend fun editMachine(id: String, name: String, address: String, user: String): Machine {
+        addRefusal?.let { throw it }
+        val i = machines.indexOfFirst { it.id == id }
+        if (i < 0) throw PultError.NotFound("no Machine $id")
+        return machines[i].copy(name = name, address = address, user = user).also { machines[i] = it }
+    }
+
     override suspend fun removeMachine(id: String) {
         removed += id
         machines.removeAll { it.id == id }

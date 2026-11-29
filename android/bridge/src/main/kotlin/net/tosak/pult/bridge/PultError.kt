@@ -18,6 +18,12 @@ sealed class PultError(message: String) : Exception(message) {
     class WrongKind(message: String) : PultError(message)
     class ConnectionLost(message: String) : PultError(message)
 
+    /**
+     * A connect failed for a cause the Core knows; the message is the error
+     * as it came, for the screen to show below its own sentence.
+     */
+    class ConnectFailed(message: String, val reason: ConnectFault) : PultError(message)
+
     /** The call was stopped; [exitCode] is the command's, when one arrived. */
     class Stopped(message: String, val exitCode: Int?) : PultError(message)
     class NotFound(message: String) : PultError(message)
@@ -41,6 +47,7 @@ sealed class PultError(message: String) : Exception(message) {
                 ?: return Internal(text)
             val m = json.message
             fun key(o: JsonObject?) = o?.let { BridgeJson.decodeFromJsonElement(HostKey.serializer(), it) }
+            ConnectFault.byCode[json.code]?.let { return ConnectFailed(m, it) }
             return when (json.code) {
                 "unpinned" -> json.key?.let { Unpinned(m, key(it)!!, it) } ?: Internal(m)
                 "hostKeyChanged" -> {
@@ -58,6 +65,29 @@ sealed class PultError(message: String) : Exception(message) {
                 else -> Internal(m)
             }
         }
+    }
+}
+
+/** The causes of a failed connect that the Core tells apart, with the Bridge's code of each. */
+enum class ConnectFault(val code: String) {
+    /** The name of the address did not resolve. */
+    UnknownHost("unknownHost"),
+
+    /** The host answered, but nothing listens on the port. */
+    Refused("refused"),
+
+    /** The phone has no route to the host. */
+    Unreachable("unreachable"),
+
+    /** The host did not answer in time. */
+    Timeout("timeout"),
+
+    /** The Machine showed its pinned key, then refused the login. */
+    LoginRefused("loginRefused"),
+    ;
+
+    internal companion object {
+        val byCode = entries.associateBy { it.code }
     }
 }
 

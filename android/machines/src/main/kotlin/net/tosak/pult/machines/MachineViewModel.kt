@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import net.tosak.pult.bridge.ConnectFault
 import net.tosak.pult.bridge.HostKey
 import net.tosak.pult.bridge.Machine
 import net.tosak.pult.bridge.PultCore
@@ -29,7 +30,10 @@ sealed interface Connection {
      */
     data class KeyChanged(val shown: HostKey, val pinned: HostKey) : Connection
 
-    data class Failed(val message: String) : Connection
+    /** The connect failed: [message] is the error as it came, [reason] its cause when the Core knows it. */
+    data class Failed(val message: String, val reason: ConnectFault? = null) : Connection {
+        constructor(e: PultError) : this(e.message ?: e.toString(), (e as? PultError.ConnectFailed)?.reason)
+    }
     data object Connected : Connection
 }
 
@@ -40,7 +44,7 @@ data class MachineState(
     val removed: Boolean = false,
 )
 
-/** One Machine's screen: its connection, the host key steps and Remove. */
+/** One Machine's screen: its connection, the host key steps, Edit and Remove. */
 class MachineViewModel(
     private val core: PultCore,
     private val machineId: String,
@@ -71,9 +75,33 @@ class MachineViewModel(
             } catch (e: PultError.HostKeyChanged) {
                 Connection.KeyChanged(e.shown, e.pinned)
             } catch (e: PultError) {
-                Connection.Failed(e.message ?: e.toString())
+                Connection.Failed(e)
             }
             _state.update { it.copy(connection = connection) }
+        }
+    }
+
+    /**
+     * Reads the Machine again after the Operator edited it. A new address or
+     * user connects again, as does a connect that had failed; a new name
+     * keeps the connection.
+     */
+    fun edited() {
+        val before = _state.value.machine ?: return connect()
+        viewModelScope.launch {
+            val now = try {
+                core.machines().firstOrNull { it.id == machineId }
+            } catch (e: PultError) {
+                _state.update { it.copy(connection = Connection.Failed(e)) }
+                return@launch
+            }
+            if (now == null) {
+                _state.update { it.copy(removed = true) }
+                return@launch
+            }
+            _state.update { it.copy(machine = now) }
+            val moved = now.address != before.address || now.user != before.user
+            if (moved || _state.value.connection is Connection.Failed) connect()
         }
     }
 
@@ -86,7 +114,7 @@ class MachineViewModel(
                 refreshMachine()
                 connect()
             } catch (e: PultError) {
-                _state.update { it.copy(connection = Connection.Failed(e.message ?: e.toString())) }
+                _state.update { it.copy(connection = Connection.Failed(e)) }
             }
         }
     }
@@ -99,7 +127,7 @@ class MachineViewModel(
                 core.removeMachine(machineId)
                 _state.update { it.copy(removed = true) }
             } catch (e: PultError) {
-                _state.update { it.copy(connection = Connection.Failed(e.message ?: e.toString())) }
+                _state.update { it.copy(connection = Connection.Failed(e)) }
             }
         }
     }

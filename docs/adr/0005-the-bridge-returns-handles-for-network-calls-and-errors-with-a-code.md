@@ -64,3 +64,12 @@ them, and the bytes a callback gets are valid only during the call.
   `pult` in `internal/`, which the Core's tests share.
 - A panic in a goroutine the Core starts itself (a terminal Run's waiter, the
   keepalive) is out of the Bridge's reach; the Core's own tests cover those.
+
+## Amendment, 2026-11-29: a failed connect carries its cause
+
+A connect whose cause the Core knows fails with one of five more codes:
+`unknownHost`, `refused`, `unreachable`, `timeout` and `loginRefused`. Their
+`message` is the error as Go gave it, which the app shows below its own
+sentence; a failed connect of no known cause stays `internal`. EditMachine
+joins the plain calls that only write the app's files (ADR 0007, amendment of
+the same date).

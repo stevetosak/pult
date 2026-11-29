@@ -30,6 +30,20 @@ const (
 	CodeConnectionLost = "connectionLost"
 	// CodeStopped: the Operator stopped the call (Cancel or Close).
 	CodeStopped = "stopped"
+	// The codes of a failed connect whose cause the Core knows; Message is the
+	// error as it came.
+	//
+	// CodeUnknownHost: the name of the address did not resolve.
+	CodeUnknownHost = "unknownHost"
+	// CodeRefused: the host answered, but nothing listens on the port.
+	CodeRefused = "refused"
+	// CodeUnreachable: the phone has no route to the host.
+	CodeUnreachable = "unreachable"
+	// CodeTimeout: the host did not answer in time.
+	CodeTimeout = "timeout"
+	// CodeLoginRefused: the Machine showed its pinned key, then refused the
+	// login.
+	CodeLoginRefused = "loginRefused"
 	// CodeNotFound: no Machine has the id.
 	CodeNotFound = "notFound"
 	// CodeInvalid: the Core refused an input before it did anything.
@@ -98,6 +112,16 @@ func toBridge(err error) error {
 		e.Code = CodeStopped
 	case errors.Is(err, remote.ErrConnectionLost):
 		e.Code = CodeConnectionLost
+	case errors.Is(err, remote.ErrUnknownHost):
+		e.Code = CodeUnknownHost
+	case errors.Is(err, remote.ErrRefused):
+		e.Code = CodeRefused
+	case errors.Is(err, remote.ErrUnreachable):
+		e.Code = CodeUnreachable
+	case errors.Is(err, remote.ErrTimeout):
+		e.Code = CodeTimeout
+	case errors.Is(err, remote.ErrLoginRefused):
+		e.Code = CodeLoginRefused
 	case errors.Is(err, store.ErrNotFound):
 		e.Code = CodeNotFound
 	case errors.Is(err, core.ErrInvalid):

@@ -106,7 +106,7 @@ dialog (steps 5–7), and at the end, so that each batch needs one install.
       as the line diff, over words); the changed fields come first; Title,
       Group, Kind and Confirm use the text font, and each Parameter has its
       own line.
-- [ ] The Machines guide the first steps and can be edited: the empty list
+- [x] The Machines guide the first steps and can be edited: the empty list
       has an "Add a Machine" button; a Machine's row marks an open Shell or a
       terminal Run that goes on; Add Machine focuses Name, its last field's
       keyboard action is Go, its button shows progress, the keyboard closes
@@ -115,9 +115,9 @@ dialog (steps 5–7), and at the end, so that each batch needs one install.
       from the failed-connect screen; the trusted key and the Action pins
       stay, because the host key check still stops another system (an
       amendment to ADR 0007 records this). A failed connect shows a plain
-      sentence for the usual causes (unknown host, refused, timeout, login
-      refused; a code from the Core) with the raw error below it, and Edit
-      beside Retry.
+      sentence for the usual causes (unknown host, refused, no route,
+      timeout, login refused; a code from the Core) with the raw error below
+      it, and Edit beside Retry.
 - [ ] A fingerprint reads in groups: the host key dialog shows the hash in
       groups of four characters that break only between groups, and
       `pult host-key` prints the same groups below its standard line; the

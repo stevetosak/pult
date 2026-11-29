@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -413,5 +414,32 @@ func TestParseHostKey(t *testing.T) {
 	}
 	if _, err := remote.ParseHostKey(ssh.KeyAlgoRSA, pinOf(t, keys, ssh.KeyAlgoRSA).Wire()); err == nil {
 		t.Error("the algorithm ssh-rsa (SHA-1) was read")
+	}
+}
+
+func TestRefusedLoginIsLoginRefused(t *testing.T) {
+	s := sshtest.Start(t, sshtest.Config{Refuse: true})
+	pin := pinOf(t, sshtest.DefaultHostKeys(t), ssh.KeyAlgoED25519)
+
+	_, err := remote.Dial(context.Background(), config(s, pin))
+	if !errors.Is(err, remote.ErrLoginRefused) {
+		t.Fatalf("Dial = %v, want ErrLoginRefused", err)
+	}
+	if !strings.HasPrefix(err.Error(), "login: ") {
+		t.Errorf("text = %q, want the text of the login error", err)
+	}
+}
+
+func TestClosedPortIsRefused(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	l.Close()
+
+	_, err = remote.Dial(context.Background(), remote.Config{Address: addr, User: "operator", Login: remote.None{}})
+	if !errors.Is(err, remote.ErrRefused) {
+		t.Fatalf("Dial = %v, want ErrRefused", err)
 	}
 }

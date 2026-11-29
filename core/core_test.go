@@ -486,3 +486,69 @@ func TestConfirmActionRefusesAnInvalidAction(t *testing.T) {
 		t.Errorf("error text %q: the mark must not change the text", err)
 	}
 }
+
+func TestEditMachineKeepsThePins(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	ctx := context.Background()
+	f.confirm(t, fakepult.KeepAwake)
+	if err := f.core.Connect(ctx, f.id); err != nil {
+		t.Fatal(err)
+	}
+
+	// A new name keeps the connection.
+	m, err := f.core.EditMachine(f.id, " desk ", f.server.Addr(), "operator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Name != "desk" || m.HostKey == nil || m.ActionPins["keep-awake"].Pin == "" {
+		t.Fatalf("EditMachine = %+v, want the new name and both pins", m)
+	}
+	if err := f.core.Connect(ctx, f.id); err != nil || f.server.Logins() != 1 {
+		t.Errorf("Connect after a new name = %v with %d logins, want the kept connection", err, f.server.Logins())
+	}
+
+	// At another address, the pinned key stops a system that is not the Machine.
+	other := sshtest.Start(t, sshtest.Config{HostKeys: sshtest.NewHostKeys(t), Handler: f.machine.Handle})
+	if _, err := f.core.EditMachine(f.id, "desk", other.Addr(), "operator"); err != nil {
+		t.Fatal(err)
+	}
+	var mismatch *remote.HostKeyMismatchError
+	if err := f.core.Connect(ctx, f.id); !errors.As(err, &mismatch) {
+		t.Fatalf("Connect at another address = %v, want *remote.HostKeyMismatchError", err)
+	}
+
+	// Back at the Machine's address, it connects, and the Action is still confirmed.
+	if _, err := f.core.EditMachine(f.id, "desk", f.server.Addr(), "operator"); err != nil {
+		t.Fatal(err)
+	}
+	actions, err := f.core.Actions(ctx, f.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range actions {
+		if a.Action.ID == "keep-awake" && a.State != core.PinConfirmed {
+			t.Errorf("keep-awake is %s after the edits, want confirmed", a.State)
+		}
+	}
+}
+
+func TestEditMachineChecksLikeAdd(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	if _, err := f.core.EditMachine(f.id, " ", "laptop", "operator"); !errors.Is(err, core.ErrInvalid) {
+		t.Errorf("EditMachine with no name = %v, want core.ErrInvalid", err)
+	}
+	if _, err := f.core.EditMachine(f.id, "laptop", ":22", "operator"); !errors.Is(err, core.ErrInvalid) {
+		t.Errorf("EditMachine with no host = %v, want core.ErrInvalid", err)
+	}
+	machines, _ := f.core.Machines()
+	if machines[0].Name != "laptop" || machines[0].Address != f.server.Addr() {
+		t.Errorf("a refused edit changed the Machine: %+v", machines[0])
+	}
+	m, err := f.core.EditMachine(f.id, "laptop", "laptop", "operator")
+	if err != nil || m.Address != "laptop:22" {
+		t.Errorf("EditMachine address = %q, %v; want laptop:22", m.Address, err)
+	}
+	if _, err := f.core.EditMachine("nope", "laptop", "laptop", "operator"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("EditMachine of an unknown id = %v, want store.ErrNotFound", err)
+	}
+}

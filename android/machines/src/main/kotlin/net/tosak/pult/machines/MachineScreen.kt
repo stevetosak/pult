@@ -3,6 +3,7 @@ package net.tosak.pult.machines
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -17,6 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
@@ -49,6 +52,7 @@ fun MachineScreen(
     core: PultCore,
     features: List<Feature>,
     onBack: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -73,6 +77,7 @@ fun MachineScreen(
                         if (connected != null) current?.TitleActions(connected)
                         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; onEdit() })
                             DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; askRemove = true })
                         }
                     },
@@ -91,14 +96,13 @@ fun MachineScreen(
                     }
                     is Connection.Unpinned -> HostKeyDialog(c.key, onTrust = model::trust, onCancel = onBack)
                     is Connection.KeyChanged -> KeyChanged(c, onRemove = { askRemove = true }, Modifier.align(Alignment.Center))
-                    is Connection.Failed -> Column(
-                        Modifier.align(Alignment.Center).padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(c.message, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = model::connect) { Text("Retry") }
-                    }
+                    is Connection.Failed -> ConnectFailed(
+                        c,
+                        user = state.machine?.user.orEmpty(),
+                        onEdit = onEdit,
+                        onRetry = model::connect,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
                     Connection.Connected -> if (connected != null) {
                         FeatureTabs(connected, available, current, showTabs = !whole, onSelect = { selected = it })
                     }
@@ -116,6 +120,28 @@ fun MachineScreen(
             confirmButton = { DestructiveTextButton(onClick = { askRemove = false; model.remove() }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { askRemove = false }) { Text("Cancel") } },
         )
+    }
+}
+
+/**
+ * A failed connect: a plain sentence for a cause the Core knows, the error as
+ * it came, and the two ways on — Edit for a wrong value, Retry for a passing
+ * fault.
+ */
+@Composable
+private fun ConnectFailed(c: Connection.Failed, user: String, onEdit: () -> Unit, onRetry: () -> Unit, modifier: Modifier) {
+    Column(modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Could not connect", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.error)
+        c.reason?.let { Text(it.sentence(user), style = MaterialTheme.typography.bodyLarge) }
+        Text(
+            c.message,
+            style = MaterialTheme.typography.bodySmall.merge(MonoStyle),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onEdit) { Text("Edit") }
+            Button(onClick = onRetry) { Text("Retry") }
+        }
     }
 }
 

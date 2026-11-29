@@ -29,6 +29,9 @@ type Config struct {
 	// Hold, when set, keeps each login waiting after the banner until Hold is
 	// closed.
 	Hold <-chan struct{}
+	// Refuse refuses each login after the host key, as a Tailscale SSH rule
+	// that does not let the user in.
+	Refuse bool
 	// Handler runs each command and shell; nil refuses them.
 	Handler Handler
 }
@@ -46,8 +49,11 @@ type Server struct {
 	once     sync.Once
 }
 
-// errServerClosed ends a held login when the Server closes.
-var errServerClosed = errors.New("server closed")
+var (
+	// errServerClosed ends a held login when the Server closes.
+	errServerClosed = errors.New("server closed")
+	errRefused      = errors.New("login refused by the test server")
+)
 
 // Start starts a Server on the loopback interface; it closes when the test
 // ends.
@@ -60,7 +66,7 @@ func Start(t testing.TB, cfg Config) *Server {
 	s := &Server{handler: cfg.Handler, closed: make(chan struct{})}
 	s.config = &ssh.ServerConfig{
 		NoClientAuth:         true,
-		NoClientAuthCallback: s.holdLogin(cfg.Hold),
+		NoClientAuthCallback: s.holdLogin(cfg.Hold, cfg.Refuse),
 	}
 	if cfg.Banner != "" {
 		s.config.BannerCallback = func(ssh.ConnMetadata) string { return cfg.Banner }
@@ -116,7 +122,7 @@ func (s *Server) Close() {
 	})
 }
 
-func (s *Server) holdLogin(hold <-chan struct{}) func(ssh.ConnMetadata) (*ssh.Permissions, error) {
+func (s *Server) holdLogin(hold <-chan struct{}, refuse bool) func(ssh.ConnMetadata) (*ssh.Permissions, error) {
 	// A login counts here, before the server sends its success: a client's
 	// Dial returns only after that, so a test sees the count at once.
 	return func(ssh.ConnMetadata) (*ssh.Permissions, error) {
@@ -126,6 +132,9 @@ func (s *Server) holdLogin(hold <-chan struct{}) func(ssh.ConnMetadata) (*ssh.Pe
 			case <-s.closed:
 				return nil, errServerClosed
 			}
+		}
+		if refuse {
+			return nil, errRefused
 		}
 		s.logins.Add(1)
 		return nil, nil
