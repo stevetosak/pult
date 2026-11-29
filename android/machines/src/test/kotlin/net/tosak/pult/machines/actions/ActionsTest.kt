@@ -344,21 +344,39 @@ class OutputRunsTest {
 
 class PinViewTest {
     @Test
-    fun aChangedWordInTheRunIsMarkedOnItsLine() {
+    fun aChangedWordInTheRunIsMarkedOnItsLinePair() {
         val old = Action(id = "a", title = "A", run = "export X=1\nsystemctl --user stop unit\necho done\n")
         val new = old.copy(run = "export X=1\nsystemctl --user disable unit\necho done\n")
-        val fields = pinView(new, old)
-        assertEquals(listOf("Run"), fields.filter { it.changed }.map { it.name })
-        val run = fields.first { it.name == "Run" }.lines
+        val run = pinView(new, old).first { it.name == "Run" }
+        assertTrue(run.script)
         assertEquals(
             listOf(
-                DiffLine(DiffLine.Change.Same, "export X=1"),
-                DiffLine(DiffLine.Change.Removed, "systemctl --user stop unit"),
-                DiffLine(DiffLine.Change.Added, "systemctl --user disable unit"),
-                DiffLine(DiffLine.Change.Same, "echo done"),
+                DiffLine(Change.Same, "export X=1", 1),
+                DiffLine(Change.Removed, "systemctl --user stop unit", 2, listOf(17..20)),
+                DiffLine(Change.Added, "systemctl --user disable unit", 2, listOf(17..23)),
+                DiffLine(Change.Same, "echo done", 3),
             ),
-            run,
+            run.lines,
         )
+    }
+
+    @Test
+    fun theChangedFieldsComeFirstInTheirOrder() {
+        val old = Action(id = "a", title = "A", group = "G", params = listOf(hours), run = "x")
+        val new = old.copy(title = "B", run = "y")
+        assertEquals(
+            listOf("Title", "Run", "Group", "Kind", "Confirm", "Parameters"),
+            pinView(new, old).map { it.name },
+        )
+    }
+
+    @Test
+    fun aNewActionShowsWholeInItsOrderWithNoMarks() {
+        val fields = pinView(Action(id = "a", title = "A", description = "d", group = "G", run = "one\ntwo"))
+        assertEquals(listOf("Title", "Description", "Group", "Kind", "Confirm", "Run"), fields.map { it.name })
+        assertFalse(fields.any { it.changed })
+        assertEquals(listOf("Run"), fields.filter { it.script }.map { it.name })
+        assertEquals(listOf(1 to "one", 2 to "two"), fields.last().lines.map { it.number to it.text })
     }
 
     @Test
@@ -367,20 +385,90 @@ class PinViewTest {
         val new = old.copy(params = listOf(hours.copy(max = 48)))
         val params = pinView(new, old).first { it.name == "Parameters" }
         assertTrue(params.changed)
-        assertEquals("hours: int, from 1, to 48, default 2", params.lines.last { it.change == DiffLine.Change.Added }.text)
+        assertEquals("hours: a whole number from 1 to 48; default 2", params.lines.last { it.change == Change.Added }.text)
     }
 
     @Test
-    fun aNewActionShowsWholeWithNoMarks() {
-        val fields = pinView(Action(id = "a", title = "A", group = "G", run = "one\ntwo"))
-        assertFalse(fields.any { it.changed })
-        assertEquals(listOf("one", "two"), fields.first { it.name == "Run" }.lines.map { it.text })
+    fun eachParameterTypeReadsInPlainWords() {
+        assertEquals("Hours (hours): a whole number from 1 to 12; default 2", paramLine(hours.copy(title = "Hours")))
+        assertEquals("n: a whole number of at least 1", paramLine(Param(name = "n", type = "int", min = 1)))
+        assertEquals("n: a whole number of at most 9", paramLine(Param(name = "n", type = "int", max = 9)))
+        assertEquals("lid: yes or no", paramLine(lid))
+        assertEquals("lid: yes or no; default yes", paramLine(lid.copy(default = "true")))
+        assertEquals(
+            "Vault (vault): one of kluster, personal; default kluster",
+            paramLine(Param(name = "vault", title = "Vault", type = "choice", options = listOf("kluster", "personal"), default = "kluster")),
+        )
+        assertEquals(
+            "unit: text of at most 40 characters that matches [a-z]+",
+            paramLine(Param(name = "unit", type = "string", max = 40, pattern = "[a-z]+")),
+        )
+        assertEquals("note: text", paramLine(Param(name = "note", type = "string")))
+    }
+}
+
+class LineDiffTest {
+    @Test
+    fun theDiffOfAnySequenceKeepsTheLongestCommonPart() {
+        assertEquals(
+            listOf(
+                Diffed(Change.Same, 1),
+                Diffed(Change.Removed, 2),
+                Diffed(Change.Added, 4),
+                Diffed(Change.Same, 3),
+            ),
+            diff(listOf(1, 2, 3), listOf(1, 4, 3)),
+        )
     }
 
     @Test
-    fun lineDiffOfEmptyAndFullTexts() {
-        assertEquals(listOf(DiffLine(DiffLine.Change.Added, "x")), lineDiff(emptyList(), listOf("x")))
-        assertEquals(listOf(DiffLine(DiffLine.Change.Removed, "x")), lineDiff(listOf("x"), emptyList()))
+    fun theDiffOfEmptyAndFullTexts() {
+        assertEquals(listOf(DiffLine(Change.Added, "x", 1)), lineDiff(emptyList(), listOf("x")))
+        assertEquals(listOf(DiffLine(Change.Removed, "x", 1)), lineDiff(listOf("x"), emptyList()))
+        assertEquals(emptyList<DiffLine>(), lineDiff(emptyList(), emptyList()))
+    }
+
+    @Test
+    fun aRemovedLineIsNumberedInTheOldTextAndTheOthersInTheNew() {
+        val lines = lineDiff(listOf("a", "b", "c"), listOf("x", "y", "a", "c"))
+        assertEquals(
+            listOf(Change.Added to 1, Change.Added to 2, Change.Same to 3, Change.Removed to 2, Change.Same to 4),
+            lines.map { it.change to it.number },
+        )
+    }
+
+    @Test
+    fun aBlockOfRemovedLinesPairsOneToOneWithTheAddedBlockAfterIt() {
+        val lines = lineDiff(
+            listOf("keep", "rm -f one", "rm -f two", "end"),
+            listOf("keep", "rm -rf one", "rm -rf two", "echo extra", "end"),
+        )
+        assertEquals(
+            listOf(
+                Change.Same to "keep",
+                Change.Removed to "rm -f one",
+                Change.Removed to "rm -f two",
+                Change.Added to "rm -rf one",
+                Change.Added to "rm -rf two",
+                Change.Added to "echo extra",
+                Change.Same to "end",
+            ),
+            lines.map { it.change to it.text },
+        )
+        assertEquals(listOf("-f", "-f", "-rf", "-rf"), lines.subList(1, 5).map { l -> l.text.substring(l.marks.single()) })
+        assertEquals(emptyList<IntRange>(), lines[5].marks)
+    }
+
+    @Test
+    fun changedWordsWithOnlySpaceBetweenThemAreOneMark() {
+        val (old, new) = wordMarks("echo unlocked; else", "echo \"unlocked (test)\"; else")
+        assertEquals(listOf("unlocked;"), old.map { "echo unlocked; else".substring(it) })
+        assertEquals(listOf("\"unlocked (test)\";"), new.map { "echo \"unlocked (test)\"; else".substring(it) })
+    }
+
+    @Test
+    fun linesWithNoWordInCommonGetNoWordMarks() {
+        assertEquals(emptyList<IntRange>() to emptyList<IntRange>(), wordMarks("make build", "go test ./..."))
     }
 }
 
