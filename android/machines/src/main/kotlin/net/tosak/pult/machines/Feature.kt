@@ -1,7 +1,6 @@
 package net.tosak.pult.machines
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.vector.ImageVector
 import net.tosak.pult.bridge.Machine
 import net.tosak.pult.bridge.PultCore
 
@@ -13,13 +12,19 @@ import net.tosak.pult.bridge.PultCore
 interface Feature {
     val id: String
     val title: String
-    val icon: ImageVector
 
     /** Whether the Machine can offer this Feature, for example Files over SFTP. */
     fun isAvailable(machine: Machine): Boolean = true
 
     @Composable
     fun Content(machine: MachineScope)
+
+    /**
+     * The Feature's buttons in the Machine screen's title bar, shown while
+     * its tab is selected, before the screen's own menu; none by default.
+     */
+    @Composable
+    fun TitleActions(machine: MachineScope) = Unit
 
     /**
      * What the Feature shows over all the tabs while it needs the whole

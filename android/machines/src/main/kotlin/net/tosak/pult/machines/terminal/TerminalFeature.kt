@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.tosak.pult.bridge.MachineAction
@@ -38,7 +35,6 @@ import net.tosak.pult.machines.actions.TerminalRuns
 class TerminalFeature(private val terminals: Terminals) : Feature, TerminalRuns {
     override val id = "terminal"
     override val title = "Terminal"
-    override val icon: ImageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight
 
     override fun open(machine: MachineScope, action: MachineAction, values: Map<String, String>) {
         terminals.startRun(machine.machine.id, action, values)
@@ -46,8 +42,7 @@ class TerminalFeature(private val terminals: Terminals) : Feature, TerminalRuns 
 
     @Composable
     override fun Content(machine: MachineScope) {
-        val open by terminals.open.collectAsStateWithLifecycle()
-        val shell = open.lastOrNull { it.machineId == machine.machine.id && it.kind == TerminalKind.Shell }
+        val shell = shellOf(machine)
         if (shell == null) {
             Box(Modifier.fillMaxSize()) {
                 Button(onClick = { terminals.shell(machine.machine.id) }, Modifier.align(Alignment.Center)) {
@@ -56,15 +51,25 @@ class TerminalFeature(private val terminals: Terminals) : Feature, TerminalRuns 
             }
             return
         }
-        Column(Modifier.fillMaxSize()) {
-            Header("Shell") { HangUpButton(shell, "the Shell") { terminals.close(shell) } }
-            TerminalView(shell, endedActions = {
-                TextButton(onClick = {
-                    terminals.close(shell)
-                    terminals.shell(machine.machine.id)
-                }) { Text("Open again") }
-            })
-        }
+        TerminalView(shell, endedActions = {
+            TextButton(onClick = {
+                terminals.close(shell)
+                terminals.shell(machine.machine.id)
+            }) { Text("Open again") }
+        })
+    }
+
+    /** The Shell's hang-up, in the title bar while a Shell is open. */
+    @Composable
+    override fun TitleActions(machine: MachineScope) {
+        val shell = shellOf(machine) ?: return
+        HangUpButton(shell, "the Shell") { terminals.close(shell) }
+    }
+
+    @Composable
+    private fun shellOf(machine: MachineScope): OpenTerminal? {
+        val open by terminals.open.collectAsStateWithLifecycle()
+        return open.lastOrNull { it.machineId == machine.machine.id && it.kind == TerminalKind.Shell }
     }
 
     @Composable

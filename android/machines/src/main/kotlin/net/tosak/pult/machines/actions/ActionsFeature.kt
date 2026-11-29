@@ -1,10 +1,12 @@
 package net.tosak.pult.machines.actions
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import net.tosak.pult.base.PultIcons
 import net.tosak.pult.bridge.MachineAction
 import net.tosak.pult.machines.Feature
 import net.tosak.pult.machines.MachineScope
@@ -25,15 +27,26 @@ class ActionsFeature(
 ) : Feature {
     override val id = "actions"
     override val title = "Actions"
-    override val icon: ImageVector = Icons.Filled.PlayArrow
 
     @Composable
     override fun Content(machine: MachineScope) {
-        val model = viewModel(key = "actions:${machine.machine.id}") {
-            ActionsViewModel(machine.core, machine.machine.id, runs)
-        }
-        ActionsScreen(model, machine.machine.name) { request ->
+        ActionsScreen(model(machine), machine.machine.name) { request ->
             terminalRuns?.open(machine, request.action, request.values)
         }
     }
+
+    /** History, as a toggle in the title bar; Back also leaves it. */
+    @Composable
+    override fun TitleActions(machine: MachineScope) {
+        val model = model(machine)
+        val state by model.state.collectAsStateWithLifecycle()
+        IconToggleButton(checked = state.showHistory, onCheckedChange = model::showHistory) {
+            Icon(PultIcons.History, contentDescription = "History")
+        }
+    }
+
+    /** The tab's model; the title bar and the tab share it through its key. */
+    @Composable
+    private fun model(machine: MachineScope): ActionsViewModel =
+        viewModel(key = "actions:${machine.machine.id}") { ActionsViewModel(machine.core, machine.machine.id, runs) }
 }
