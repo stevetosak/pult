@@ -64,7 +64,18 @@ class FakeCore : PultCore {
     }
 
     override suspend fun history(machineId: String): List<Run> = history.toList()
-    override suspend fun actions(machineId: String): List<MachineAction> = actions.toList()
+
+    /** How many times the Action list was read; a refusal makes the next reads fail; a gate holds them. */
+    var actionsReads = 0
+    var actionsRefusal: PultError? = null
+    var actionsGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun actions(machineId: String): List<MachineAction> {
+        actionsReads++
+        actionsGate?.await()
+        actionsRefusal?.let { throw it }
+        return actions.toList()
+    }
 
     override suspend fun run(machineId: String, action: MachineAction, values: Map<String, String>, output: OutputListener): Exit {
         runs += action.action.id to values

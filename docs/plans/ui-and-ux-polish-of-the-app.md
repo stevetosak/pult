@@ -88,7 +88,7 @@ dialog (steps 5–7), and at the end, so that each batch needs one install.
       Nerd Font Mono (Nerd Fonts v3.5.1, with its sha256 and the licence
       notices in the repo), so a prompt's powerline arrow and icons fit their
       cells while the theme's mono font stays.
-- [ ] The Action list reads cleanly: each group is one rounded container
+- [x] The Action list reads cleanly: each group is one rounded container
       with dividers between its rows, History the same; a row without a
       description is one line; a terminal Action shows a terminal icon; a new
       or changed Action shows a small mark in the warn colour and keeps its
