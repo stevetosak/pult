@@ -143,3 +143,16 @@ other than by a fault of the network, counts as a refused login.
 The Machines list marks a Machine with an open Shell or a terminal Run that
 goes on. It asks each Feature through one member of the Feature interface, so
 the list knows none of them and a later Feature can mark its own work.
+
+## Amendment, 2026-11-29: a fingerprint is compared in groups
+
+The host key dialog and the screen of a changed key show the hash of a
+fingerprint in groups of four characters, and a line wraps only between
+groups; `pult host-key` prints the same groups below its standard line. The
+Operator compares the phone and the Machine group by group instead of along
+one string of 43 characters, which a wrap at any character made hard to read.
+The groups come from one Go package, which the Bridge uses for the key it
+sends and the machine command for what it prints, so the two sides cannot
+group differently. The hint runs `sudo "$(command -v pult)" host-key`, which
+reads the keys of Tailscale SSH (root only) as well as those of OpenSSH, and
+finds pult in `~/.local/bin`, which sudo's secure_path leaves out.

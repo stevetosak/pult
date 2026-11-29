@@ -118,7 +118,9 @@ dialog (steps 5–7), and at the end, so that each batch needs one install.
       sentence for the usual causes (unknown host, refused, no route,
       timeout, login refused; a code from the Core) with the raw error below
       it, and Edit beside Retry.
-- [ ] A fingerprint reads in groups: the host key dialog shows the hash in
+- [x] A fingerprint reads in groups: the host key dialog shows the hash in
       groups of four characters that break only between groups, and
       `pult host-key` prints the same groups below its standard line; the
-      hint names `sudo pult host-key`, which works on every Machine.
+      hint names `sudo "$(command -v pult)" host-key`, which works on every
+      Machine: sudo's secure_path leaves out `~/.local/bin`, where pult
+      installs, so `sudo pult host-key` would not find it.

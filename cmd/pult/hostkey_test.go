@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stevetosak/pult/fingerprint"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -71,8 +72,11 @@ func write(t *testing.T, path, text string) {
 	}
 }
 
+// line is what pult host-key prints for a key: the standard line, and the
+// hash in groups below it.
 func line(k ssh.PublicKey, dir string) string {
-	return k.Type() + " " + ssh.FingerprintSHA256(k) + " " + dir + "\n"
+	fp := ssh.FingerprintSHA256(k)
+	return k.Type() + " " + fp + " " + dir + "\n" + "  " + strings.Join(fingerprint.Groups(fp), " ") + "\n"
 }
 
 func TestHostKeyPrintsTheFingerprintsOfBothServers(t *testing.T) {

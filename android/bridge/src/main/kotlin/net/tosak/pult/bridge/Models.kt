@@ -18,6 +18,8 @@ internal val BridgeJson = Json { ignoreUnknownKeys = true }
 data class HostKey(
     val algorithm: String,
     val fingerprint: String,
+    /** The fingerprint's hash in groups of four, as `pult host-key` prints them; the Core makes them. */
+    val groups: List<String> = emptyList(),
 )
 
 @Serializable

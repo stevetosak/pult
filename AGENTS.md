@@ -16,6 +16,7 @@ go.mod                  module github.com/stevetosak/pult; gomobile and gobind p
 toolchain.env           the Android SDK packages pinned (KEY=value); make toolchain-check, make bind
 scripts/                build helpers the Makefile runs
 action/                 the Action file format: parse, validate, canonical hash, Parameters to environment
+fingerprint/            the grouped form of a host key fingerprint, shared by pult host-key and the Core
 cmd/pult/               the machine command: check, list, run
 core/                   the app's Go logic: Machines, SSH sessions, Runs, history, pins
 mobile/                 the Bridge that gomobile binds; thin, JSON in and out, callback interfaces

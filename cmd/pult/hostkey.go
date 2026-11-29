@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/stevetosak/pult/fingerprint"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -20,8 +21,9 @@ import (
 var hostKeyDirs = []string{"/etc/ssh", "/var/lib/tailscale/ssh"}
 
 // hostKey prints the fingerprint of each host key of the Machine, for the
-// Operator to compare with the one the app shows at the first connection. It
-// prints public values only.
+// Operator to compare with the one the app shows at the first connection:
+// the standard line as ssh-keygen -l has it, and below it the hash in the
+// groups the app shows. It prints public values only.
 func hostKey(args []string, sys *system) int {
 	if len(args) > 0 {
 		fmt.Fprintf(sys.stderr, "pult host-key: unexpected argument %q\n%s", args[0], usage)
@@ -31,7 +33,9 @@ func hostKey(args []string, sys *system) int {
 	for _, dir := range sys.hostKeyDirs {
 		keys, err := readHostKeys(dir)
 		for _, k := range keys {
-			fmt.Fprintf(sys.stdout, "%s %s %s\n", k.Type(), ssh.FingerprintSHA256(k), dir)
+			fp := ssh.FingerprintSHA256(k)
+			fmt.Fprintf(sys.stdout, "%s %s %s\n", k.Type(), fp, dir)
+			fmt.Fprintf(sys.stdout, "  %s\n", strings.Join(fingerprint.Groups(fp), " "))
 			found++
 		}
 		if errors.Is(err, fs.ErrPermission) {
