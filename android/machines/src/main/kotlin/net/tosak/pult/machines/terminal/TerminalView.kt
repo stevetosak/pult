@@ -37,9 +37,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import net.tosak.pult.base.DestructiveTextButton
 import net.tosak.pult.base.LocalStateColors
 import net.tosak.pult.base.SecureScreen
 import net.tosak.pult.base.TerminalColors
+import net.tosak.pult.base.TerminalTheme
 
 /**
  * A terminal with its extra keys and the Secret field, and a bar when it
@@ -49,6 +51,16 @@ import net.tosak.pult.base.TerminalColors
 fun TerminalView(terminal: OpenTerminal, endedActions: @Composable () -> Unit, modifier: Modifier = Modifier) {
     SecureScreen()
     val state by terminal.state.collectAsStateWithLifecycle()
+    TerminalTheme { TerminalColumn(terminal, state, endedActions, modifier) }
+}
+
+@Composable
+private fun TerminalColumn(
+    terminal: OpenTerminal,
+    state: TerminalState,
+    endedActions: @Composable () -> Unit,
+    modifier: Modifier,
+) {
     Column(modifier.fillMaxSize().background(TerminalColors.background).imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             terminal.display.Content(terminal, Modifier.fillMaxSize())
@@ -142,7 +154,7 @@ fun HangUpDialog(what: String, onHangUp: () -> Unit, onCancel: () -> Unit) {
         onDismissRequest = onCancel,
         title = { Text("Hang up $what?") },
         text = { Text("The process on the Machine ends.") },
-        confirmButton = { TextButton(onClick = onHangUp) { Text("Hang up") } },
+        confirmButton = { DestructiveTextButton(onClick = onHangUp) { Text("Hang up") } },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
     )
 }

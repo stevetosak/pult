@@ -4,6 +4,7 @@ import android.graphics.Typeface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.res.ResourcesCompat
 import net.tosak.pult.base.R
@@ -71,16 +72,21 @@ class EmulatorDisplay private constructor(private val emulator: TerminalEmulator
                 ExtraKey.RIGHT -> VTermKey.RIGHT
             }
 
-        /** Makes displays on the main thread's Looper, in the terminal's dark scheme. */
+        /**
+         * Makes displays on the main thread's Looper, in the terminal's dark
+         * scheme. termlib 0.3.15 keeps the default colors given to `create`
+         * only for its first, empty frame and leaves libvterm's black and
+         * white for the cells, so they are set again on the emulator.
+         */
         val factory = TerminalDisplays { onKeys, onResize ->
-            EmulatorDisplay(
-                TerminalEmulatorFactory.create(
-                    defaultForeground = TerminalColors.foreground,
-                    defaultBackground = TerminalColors.background,
-                    onKeyboardInput = onKeys,
-                    onResize = { onResize(it.rows, it.columns) },
-                ),
+            val emulator = TerminalEmulatorFactory.create(
+                defaultForeground = TerminalColors.foreground,
+                defaultBackground = TerminalColors.background,
+                onKeyboardInput = onKeys,
+                onResize = { onResize(it.rows, it.columns) },
             )
+            emulator.setDefaultColors(TerminalColors.foreground.toArgb(), TerminalColors.background.toArgb())
+            EmulatorDisplay(emulator)
         }
     }
 }

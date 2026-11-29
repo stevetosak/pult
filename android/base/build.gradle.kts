@@ -24,4 +24,5 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+    testImplementation(libs.junit)
 }

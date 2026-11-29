@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import net.tosak.pult.base.DestructiveButton
+import net.tosak.pult.base.DestructiveTextButton
 import net.tosak.pult.base.LocalStateColors
 import net.tosak.pult.base.MonoStyle
 import net.tosak.pult.bridge.HostKey
@@ -104,7 +105,7 @@ fun MachineScreen(
             onDismissRequest = { askRemove = false },
             title = { Text("Remove ${state.machine?.name ?: "the Machine"}?") },
             text = { Text("Pult forgets the Machine, its host key and its Action pins. Its history stays.") },
-            confirmButton = { TextButton(onClick = { askRemove = false; model.remove() }) { Text("Remove") } },
+            confirmButton = { DestructiveTextButton(onClick = { askRemove = false; model.remove() }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { askRemove = false }) { Text("Cancel") } },
         )
     }
@@ -146,7 +147,7 @@ private fun KeyChanged(c: Connection.KeyChanged, onRemove: () -> Unit, modifier:
             "To go on, remove the Machine and add it again. That also clears its Action pins.",
             style = MaterialTheme.typography.bodySmall,
         )
-        Button(onClick = onRemove) { Text("Remove Machine") }
+        DestructiveButton(onClick = onRemove) { Text("Remove Machine") }
     }
 }
 
@@ -175,6 +176,7 @@ private fun FeatureTabs(scope: MachineScope, features: List<Feature>) {
                     onClick = { selected = i },
                     text = { Text(f.title) },
                     icon = { Icon(f.icon, contentDescription = null) },
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

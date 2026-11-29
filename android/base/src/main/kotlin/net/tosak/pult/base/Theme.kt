@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -20,7 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
  * The tosak design system's default theme (ADR 0006): its token values,
  * converted from oklch to sRGB, as a Material 3 color scheme. The light scheme
  * is the landing page's; the dark one keeps the hues with paper and ink
- * swapped.
+ * swapped. Every slot of both schemes is set, so no color of Material's
+ * baseline scheme shows.
  */
 private object Tokens {
     val paper = Color(0xFFE3E7EA) // --color-paper   oklch(0.925 0.006 250)
@@ -36,51 +38,148 @@ private object Tokens {
     val stop = Color(0xFFDE3F25) // --color-stop    oklch(0.6 0.2 32)
 }
 
-private val lightScheme = lightColorScheme(
-    primary = Tokens.accent,
-    onPrimary = Tokens.ink,
+/**
+ * The accent and the state tokens as text: the same hue and chroma at another
+ * lightness, so that small text reaches 4.5:1 on the scheme's surface (paper-2
+ * in light, ink-2 in dark). The tokens stay for fills. Warn on ink-2 is 6.2:1
+ * already, so the dark scheme keeps the token.
+ */
+private object TextTokens {
+    val accentOnPaper = Color(0xFFC50677) // oklch(0.54 0.22 354)
+    val okOnPaper = Color(0xFF007731) // oklch(0.49 0.15 152)
+    val warnOnPaper = Color(0xFF935700) // oklch(0.51 0.15 78)
+    val stopOnPaper = Color(0xFFC52201) // oklch(0.53 0.2 32)
+    val accentOnInk = Color(0xFFFF76C7) // oklch(0.8 0.22 354), clipped to sRGB
+    val okOnInk = Color(0xFF49BC71) // oklch(0.71 0.15 152)
+    val stopOnInk = Color(0xFFFF8466) // oklch(0.8 0.2 32), clipped to sRGB
+}
+
+internal val LightScheme = lightColorScheme(
+    primary = TextTokens.accentOnPaper,
+    onPrimary = Tokens.paper2,
+    primaryContainer = Tokens.accent,
+    onPrimaryContainer = Tokens.ink,
+    inversePrimary = Tokens.accent,
     secondary = Tokens.ink2,
     onSecondary = Tokens.paper2,
+    secondaryContainer = Tokens.paper3,
+    onSecondaryContainer = Tokens.ink,
+    tertiary = Tokens.ink2,
+    onTertiary = Tokens.paper2,
+    tertiaryContainer = Tokens.paper3,
+    onTertiaryContainer = Tokens.ink,
     background = Tokens.paper,
     onBackground = Tokens.ink,
     surface = Tokens.paper2,
     onSurface = Tokens.ink,
     surfaceVariant = Tokens.paper3,
     onSurfaceVariant = Tokens.muted,
-    surfaceContainer = Tokens.paper3,
-    outline = Tokens.rule,
-    error = Tokens.stop,
+    surfaceTint = Tokens.paper2,
+    inverseSurface = Tokens.ink,
+    inverseOnSurface = Tokens.paper2,
+    error = TextTokens.stopOnPaper,
     onError = Tokens.paper2,
+    errorContainer = lerp(Tokens.paper2, Tokens.stop, 0.2f),
+    onErrorContainer = Tokens.ink,
+    outline = Tokens.rule,
+    outlineVariant = Tokens.paper3,
+    scrim = Tokens.ink,
+    surfaceBright = Tokens.paper2,
+    surfaceContainer = Tokens.paper2,
+    surfaceContainerHigh = Tokens.paper2,
+    surfaceContainerHighest = Tokens.paper3,
+    surfaceContainerLow = Tokens.paper2,
+    surfaceContainerLowest = Tokens.paper2,
+    surfaceDim = Tokens.paper3,
+    primaryFixed = Fixed.primary,
+    primaryFixedDim = Fixed.primaryDim,
+    onPrimaryFixed = Fixed.on,
+    onPrimaryFixedVariant = Fixed.onVariant,
+    secondaryFixed = Fixed.neutral,
+    secondaryFixedDim = Fixed.neutralDim,
+    onSecondaryFixed = Fixed.on,
+    onSecondaryFixedVariant = Fixed.onVariant,
+    tertiaryFixed = Fixed.neutral,
+    tertiaryFixedDim = Fixed.neutralDim,
+    onTertiaryFixed = Fixed.on,
+    onTertiaryFixedVariant = Fixed.onVariant,
 )
 
-private val darkScheme = darkColorScheme(
-    primary = Tokens.accent,
+internal val DarkScheme = darkColorScheme(
+    primary = TextTokens.accentOnInk,
     onPrimary = Tokens.ink,
+    primaryContainer = Tokens.accent,
+    onPrimaryContainer = Tokens.ink,
+    inversePrimary = TextTokens.accentOnPaper,
     secondary = Tokens.paper3,
     onSecondary = Tokens.ink,
+    secondaryContainer = Tokens.muted,
+    onSecondaryContainer = Tokens.paper,
+    tertiary = Tokens.paper3,
+    onTertiary = Tokens.ink,
+    tertiaryContainer = Tokens.muted,
+    onTertiaryContainer = Tokens.paper,
     background = Tokens.ink,
     onBackground = Tokens.paper,
     surface = Tokens.ink2,
     onSurface = Tokens.paper,
     surfaceVariant = Tokens.ink2,
     onSurfaceVariant = Tokens.rule,
-    surfaceContainer = Tokens.ink2,
-    outline = Tokens.muted,
-    error = Tokens.stop,
+    surfaceTint = Tokens.ink2,
+    inverseSurface = Tokens.paper,
+    inverseOnSurface = Tokens.ink,
+    error = TextTokens.stopOnInk,
     onError = Tokens.ink,
+    errorContainer = lerp(Tokens.ink2, Tokens.stop, 0.3f),
+    onErrorContainer = Tokens.paper,
+    outline = Tokens.muted,
+    outlineVariant = Tokens.muted,
+    scrim = Tokens.ink,
+    surfaceBright = Tokens.muted,
+    surfaceContainer = Tokens.ink2,
+    surfaceContainerHigh = Tokens.ink2,
+    surfaceContainerHighest = Tokens.muted,
+    surfaceContainerLow = Tokens.ink2,
+    surfaceContainerLowest = Tokens.ink,
+    surfaceDim = Tokens.ink,
+    primaryFixed = Fixed.primary,
+    primaryFixedDim = Fixed.primaryDim,
+    onPrimaryFixed = Fixed.on,
+    onPrimaryFixedVariant = Fixed.onVariant,
+    secondaryFixed = Fixed.neutral,
+    secondaryFixedDim = Fixed.neutralDim,
+    onSecondaryFixed = Fixed.on,
+    onSecondaryFixedVariant = Fixed.onVariant,
+    tertiaryFixed = Fixed.neutral,
+    tertiaryFixedDim = Fixed.neutralDim,
+    onTertiaryFixed = Fixed.on,
+    onTertiaryFixedVariant = Fixed.onVariant,
 )
 
-/** The terminal's own dark scheme, whatever the system setting (ADR 0006). */
+/** The fixed slots, the same in light and dark. */
+private object Fixed {
+    val primary = Tokens.accent
+    val primaryDim = TextTokens.accentOnPaper
+    val neutral = Tokens.paper3
+    val neutralDim = Tokens.rule
+    val on = Tokens.ink
+    val onVariant = Tokens.ink2
+}
+
+/** The colors for states, as text on a surface; Material 3 has no slots for them. */
+@Immutable
+data class StateColors(val ok: Color, val warn: Color, val stop: Color)
+
+internal val LightStates = StateColors(ok = TextTokens.okOnPaper, warn = TextTokens.warnOnPaper, stop = TextTokens.stopOnPaper)
+internal val DarkStates = StateColors(ok = TextTokens.okOnInk, warn = Tokens.warn, stop = TextTokens.stopOnInk)
+
+val LocalStateColors = staticCompositionLocalOf { LightStates }
+
+/** The terminal's own dark colors, whatever the system setting (ADR 0006). */
 object TerminalColors {
     val background: Color = Tokens.ink
     val foreground: Color = Tokens.paper
 }
-
-/** The colors for states, which Material 3 has no slots for. */
-@Immutable
-data class StateColors(val ok: Color, val warn: Color, val stop: Color)
-
-val LocalStateColors = staticCompositionLocalOf { StateColors(Tokens.ok, Tokens.warn, Tokens.stop) }
 
 private fun variable(resId: Int, weight: Int) =
     Font(resId, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
@@ -117,7 +216,19 @@ private fun typography(): Typography {
 /** Pult's theme; the system setting chooses light or dark. */
 @Composable
 fun PultTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalStateColors provides StateColors(Tokens.ok, Tokens.warn, Tokens.stop)) {
-        MaterialTheme(colorScheme = if (dark) darkScheme else lightScheme, typography = typography(), content = content)
+    CompositionLocalProvider(LocalStateColors provides if (dark) DarkStates else LightStates) {
+        MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, typography = typography(), content = content)
+    }
+}
+
+/**
+ * The dark scheme for what sits on a terminal (its extra keys, the Secret
+ * field, its end bar), so that it reads on the terminal's ink whatever the
+ * system setting.
+ */
+@Composable
+fun TerminalTheme(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalStateColors provides DarkStates) {
+        MaterialTheme(colorScheme = DarkScheme, typography = MaterialTheme.typography, content = content)
     }
 }
