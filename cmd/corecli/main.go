@@ -264,7 +264,7 @@ func (c *cli) run(ctx context.Context, ref, id string, pairs []string) (int, err
 			return c.core.StartTerminalRun(ctx, m.ID, a.Action, values, size, output)
 		})
 	}
-	return c.core.Run(ctx, m.ID, a.Action, values, os.Stdout, os.Stderr)
+	return c.core.Run(ctx, m.ID, a.Action, values, core.RunOutput{Stdout: os.Stdout, Stderr: os.Stderr})
 }
 
 func (c *cli) shell(ctx context.Context, ref string) (int, error) {

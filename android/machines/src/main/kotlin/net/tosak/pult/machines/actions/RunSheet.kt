@@ -1,5 +1,6 @@
 package net.tosak.pult.machines.actions
 
+import android.content.ClipData
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,14 +27,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import net.tosak.pult.base.LocalStateColors
 import net.tosak.pult.base.MonoStyle
 import net.tosak.pult.bridge.Param
@@ -46,7 +51,7 @@ fun RunSheet(sheet: Sheet, machineName: String, model: ActionsViewModel) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (sheet) {
                 is Sheet.Form -> if (sheet.confirming) Confirm(sheet, machineName, model) else Form(sheet, model)
-                is Sheet.Output -> Output(sheet.run, onStop = model::stop, onClose = model::closeSheet)
+                is Sheet.Output -> Output(sheet.run, onStop = model::stop, onRunAgain = model::runShownAgain, onClose = model::closeSheet)
             }
         }
     }
@@ -113,7 +118,7 @@ private fun Confirm(form: Sheet.Form, machineName: String, model: ActionsViewMod
 }
 
 @Composable
-private fun ColumnScope.Output(run: OutputRun, onStop: () -> Unit, onClose: () -> Unit) {
+private fun ColumnScope.Output(run: OutputRun, onStop: () -> Unit, onRunAgain: () -> Unit, onClose: () -> Unit) {
     val output by run.output.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val stderrColor = LocalStateColors.current.stop
@@ -132,6 +137,7 @@ private fun ColumnScope.Output(run: OutputRun, onStop: () -> Unit, onClose: () -
     if (run.values.isNotEmpty()) {
         Text(run.values.entries.joinToString("  ") { "${it.key}=${it.value}" }, style = MaterialTheme.typography.bodySmall)
     }
+    // The block takes the height of its text, up to a limit, then scrolls.
     SelectionContainer {
         Text(
             buildAnnotatedString {
@@ -139,10 +145,24 @@ private fun ColumnScope.Output(run: OutputRun, onStop: () -> Unit, onClose: () -
                 if (output.segments.isEmpty() && output.end != null) append("(no output)")
             },
             style = MonoStyle,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp, max = 400.dp).verticalScroll(scroll),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(scroll),
         )
     }
-    if (output.end != null) {
-        TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text("Close") }
+    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (output.segments.isNotEmpty()) CopyButton(run.action.action.title, output.text)
+        if (output.end != null) {
+            TextButton(onClick = onRunAgain) { Text("Run again") }
+            Button(onClick = onClose) { Text("Close") }
+        }
+    }
+}
+
+/** Copies the output as plain text; Android shows that it was copied. */
+@Composable
+private fun CopyButton(label: String, text: String) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    TextButton(onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } }) {
+        Text("Copy")
     }
 }

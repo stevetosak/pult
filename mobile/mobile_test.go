@@ -74,7 +74,8 @@ type recorder struct {
 	out     bytes.Buffer
 	streams []int
 	opened  chan struct{}
-	fail    error // returned by every Write when set
+	started string // the Run id an output Run's Started got
+	fail    error  // returned by every Write when set
 }
 
 func newRecorder() *recorder { return &recorder{opened: make(chan struct{})} }
@@ -120,6 +121,13 @@ func (r *recorder) seenBanners() []string {
 type streamOutput struct{ *recorder }
 
 func (s streamOutput) Write(stream int, data []byte) error { return s.write(stream, data) }
+
+func (s streamOutput) Started(runID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.started = runID
+	return nil
+}
 
 func must(text string, err error) string {
 	if err != nil {
@@ -261,6 +269,9 @@ func TestActionsConfirmRunAndHistory(t *testing.T) {
 	runs := f.history(t)
 	if len(runs) != 1 || runs[0].ActionID != "keep-awake" || runs[0].Params["hours"] != "3" || runs[0].ExitCode != 0 || runs[0].Start == "" {
 		t.Errorf("History = %+v", runs)
+	}
+	if len(runs) == 1 && out.started != runs[0].ID {
+		t.Errorf("Started got %q, the history's Run is %q", out.started, runs[0].ID)
 	}
 }
 

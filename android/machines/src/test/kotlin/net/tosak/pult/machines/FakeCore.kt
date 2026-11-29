@@ -79,6 +79,7 @@ class FakeCore : PultCore {
 
     override suspend fun run(machineId: String, action: MachineAction, values: Map<String, String>, output: OutputListener): Exit {
         runs += action.action.id to values
+        output.onStarted("run-${runs.size}")
         return Exit(runResult(output))
     }
 

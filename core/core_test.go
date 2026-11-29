@@ -21,6 +21,9 @@ import (
 	"github.com/stevetosak/pult/internal/sshtest"
 )
 
+// discard is the output of a Run whose output a test does not read.
+var discard = core.RunOutput{Stdout: io.Discard, Stderr: io.Discard}
+
 const wait = 5 * time.Second
 
 type banners struct {
@@ -206,14 +209,14 @@ func TestOneKeptConnection(t *testing.T) {
 
 func TestRunRefusesAnUnconfirmedAction(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
-	if _, err := f.core.Run(context.Background(), f.id, fakepult.KeepAwake, nil, io.Discard, io.Discard); !errors.Is(err, core.ErrNotConfirmed) {
+	if _, err := f.core.Run(context.Background(), f.id, fakepult.KeepAwake, nil, discard); !errors.Is(err, core.ErrNotConfirmed) {
 		t.Errorf("Run before the confirmation = %v, want ErrNotConfirmed", err)
 	}
 	f.confirm(t, fakepult.KeepAwake)
 	changed := fakepult.KeepAwake
 	changed.Run = "rm -rf ~"
 
-	if _, err := f.core.Run(context.Background(), f.id, changed, nil, io.Discard, io.Discard); !errors.Is(err, core.ErrNotConfirmed) {
+	if _, err := f.core.Run(context.Background(), f.id, changed, nil, discard); !errors.Is(err, core.ErrNotConfirmed) {
 		t.Errorf("Run of a changed Action = %v, want ErrNotConfirmed", err)
 	}
 	if got := f.machine.Received(); len(got) != 0 {
@@ -227,7 +230,7 @@ func TestRunRefusesAnUnconfirmedAction(t *testing.T) {
 func TestRunRefusesTheOtherKind(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
 	f.confirm(t, fakepult.KeepAwake, fakepult.UnlockVault)
-	if _, err := f.core.Run(context.Background(), f.id, fakepult.UnlockVault, nil, io.Discard, io.Discard); !errors.Is(err, core.ErrWrongKind) {
+	if _, err := f.core.Run(context.Background(), f.id, fakepult.UnlockVault, nil, discard); !errors.Is(err, core.ErrWrongKind) {
 		t.Errorf("Run of a terminal Action = %v, want ErrWrongKind", err)
 	}
 	if _, err := f.core.StartTerminalRun(context.Background(), f.id, fakepult.KeepAwake, nil, remote.Size{Rows: 24, Cols: 80}, io.Discard); !errors.Is(err, core.ErrWrongKind) {
@@ -240,8 +243,13 @@ func TestRunSendsTheValuesEncodedAndRecordsTheRun(t *testing.T) {
 	f.confirm(t, fakepult.KeepAwake)
 	values := map[string]string{"hours": "3"}
 	var stdout bytes.Buffer
+	var started string
 
-	code, err := f.core.Run(context.Background(), f.id, fakepult.KeepAwake, values, &stdout, io.Discard)
+	code, err := f.core.Run(context.Background(), f.id, fakepult.KeepAwake, values, core.RunOutput{
+		Stdout:  &stdout,
+		Stderr:  io.Discard,
+		Started: func(runID string) { started = runID },
+	})
 	if code != 0 || err != nil {
 		t.Fatalf("Run = %d, %v", code, err)
 	}
@@ -256,12 +264,15 @@ func TestRunSendsTheValuesEncodedAndRecordsTheRun(t *testing.T) {
 	if len(runs) != 1 || runs[0].ActionID != "keep-awake" || runs[0].Params["hours"] != "3" || runs[0].ExitCode != 0 || runs[0].Fault != "" {
 		t.Errorf("history = %+v", runs)
 	}
+	if len(runs) == 1 && started != runs[0].ID {
+		t.Errorf("Started got %q, the history's Run is %q", started, runs[0].ID)
+	}
 }
 
 func TestRunRefusesABadValueOnThePhone(t *testing.T) {
 	f := newFixture(t, sshtest.Config{})
 	f.confirm(t, fakepult.KeepAwake)
-	if _, err := f.core.Run(context.Background(), f.id, fakepult.KeepAwake, map[string]string{"hours": "$(reboot)"}, io.Discard, io.Discard); !errors.Is(err, core.ErrInvalid) {
+	if _, err := f.core.Run(context.Background(), f.id, fakepult.KeepAwake, map[string]string{"hours": "$(reboot)"}, discard); !errors.Is(err, core.ErrInvalid) {
 		t.Fatalf("Run with a bad value = %v, want core.ErrInvalid", err)
 	}
 	if got := f.machine.Received(); len(got) != 0 {
@@ -324,7 +335,7 @@ func TestLostConnectionIsRecordedAndTheNextUseConnectsAgain(t *testing.T) {
 	f.confirm(t, fakepult.WaitForever)
 	ran := make(chan error, 1)
 	go func() {
-		_, err := f.core.Run(context.Background(), f.id, fakepult.WaitForever, nil, io.Discard, io.Discard)
+		_, err := f.core.Run(context.Background(), f.id, fakepult.WaitForever, nil, discard)
 		ran <- err
 	}()
 	select {
@@ -366,7 +377,7 @@ func TestStoppedRunIsRecorded(t *testing.T) {
 		<-f.machine.Started
 		cancel()
 	}()
-	if _, err := f.core.Run(ctx, f.id, fakepult.WaitForever, nil, io.Discard, io.Discard); !errors.Is(err, context.Canceled) {
+	if _, err := f.core.Run(ctx, f.id, fakepult.WaitForever, nil, discard); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Run = %v, want context.Canceled", err)
 	}
 	if runs := f.history(t); len(runs) != 1 || runs[0].Fault != core.FaultStopped || runs[0].Open {
@@ -381,7 +392,7 @@ func TestARunIsInTheHistoryWhileItGoes(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		f.core.Run(ctx, f.id, fakepult.WaitForever, nil, io.Discard, io.Discard)
+		f.core.Run(ctx, f.id, fakepult.WaitForever, nil, discard)
 	}()
 	<-f.machine.Started
 	runs := f.history(t)

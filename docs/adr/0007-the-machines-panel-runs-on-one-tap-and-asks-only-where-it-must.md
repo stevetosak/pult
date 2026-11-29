@@ -106,3 +106,16 @@ rule, since the screen calls the selected Feature's slot and knows none of
 them. The tabs show their names only, which two tabs need, and the row is a
 third shorter. Each of the two rows took about 6% of the screen's height above
 the list or the terminal.
+
+## Amendment, 2026-11-29: the history opens the output the app still holds
+
+A Run of the history opens its output while the app's process still holds it,
+and says "Output not kept" otherwise. The output stays in memory only: the
+holder of the output Runs keeps the output of the newest 20 Runs, each at most
+100 000 characters, and nothing writes it to disk, because a command's output
+can hold what the Operator would not keep on the phone. A row finds its output
+by the Run's id in the history, which the Core gives through the Bridge's
+`Output.Started` before the command starts; matching a row by its Action,
+values and start time could open the output of another Run. A terminal Run
+keeps no output, so its row always says "Output not kept". The output sheet
+offers Copy, and Run again through the form, the pin and the confirm steps.

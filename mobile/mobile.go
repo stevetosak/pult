@@ -199,7 +199,7 @@ func (c *Core) Run(id, actionJSON, valuesJSON string, out Output) *Call {
 			return nil, err
 		}
 		outs := &outputs{out: out}
-		code, err := cc.Run(ctx, id, a, values, outs.writer(Stdout), outs.writer(Stderr))
+		code, err := cc.Run(ctx, id, a, values, core.RunOutput{Stdout: outs.writer(Stdout), Stderr: outs.writer(Stderr), Started: outs.started})
 		if err != nil {
 			return nil, withExitCode(toBridge(err), code)
 		}

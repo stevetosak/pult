@@ -211,6 +211,41 @@ class ActionsViewModelTest {
         assertTrue(core.runs.isEmpty())
     }
 
+    private fun historyRun(id: String, action: String) =
+        Run(id = id, action = action, start = "2026-11-29T10:00:00Z", durationMs = 10, exitCode = 0)
+
+    @Test
+    fun aRunOfTheHistoryOpensItsOutputWhileTheAppHoldsIt() {
+        core.actions += action("status")
+        core.runResult = { out -> out.onOutput(OutputListener.STDOUT, "unlocked\n".toByteArray()); 0 }
+        val model = model()
+        model.tap(model.find("status"))
+        model.closeSheet()
+        model.openRun(historyRun("run-1", "status"))
+        assertEquals("unlocked\n", model.output().text)
+    }
+
+    @Test
+    fun aRunOfTheHistoryWhoseOutputIsNotKeptSaysSo() {
+        val model = model()
+        model.openRun(historyRun("run-from-an-earlier-process", "status"))
+        assertNull(model.state.value.sheet)
+        assertEquals(ActionsViewModel.OUTPUT_NOT_KEPT, model.state.value.notice)
+    }
+
+    @Test
+    fun runAgainOnTheOutputSheetOpensTheFormWithTheRunsValues() {
+        core.actions += action("awake", params = listOf(hours))
+        val model = model()
+        model.tap(model.find("awake"))
+        model.onValue("hours", "5")
+        model.submit()
+        assertTrue(model.state.value.sheet is Sheet.Output)
+        model.runShownAgain()
+        assertEquals(mapOf("hours" to "5"), (model.state.value.sheet as Sheet.Form).values)
+        assertEquals(1, core.runs.size)
+    }
+
     @Test
     fun aPullReadsTheListAgainAndKeepsTheOldOneWhileItReads() {
         core.actions += action("unlock")
@@ -268,6 +303,42 @@ class ActionsViewModelTest {
         assertEquals(2, core.actionsReads)
         assertEquals(PinState.Changed, model.find("unlock").state)
         assertFalse(model.state.value.refreshing)
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class OutputRunsTest {
+    private val core = FakeCore()
+    private lateinit var appScope: CoroutineScope
+
+    @Before
+    fun main() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    }
+
+    @After
+    fun reset() {
+        appScope.cancel()
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun theAppKeepsTheOutputOfTheNewestRunsAfterTheyAreSeen() {
+        val runs = OutputRuns(core, appScope, keep = 2)
+        repeat(3) { runs.dismiss(runs.start("m1", action("status"), emptyMap())) }
+        assertEquals(emptyList<OutputRun>(), runs.runs.value)
+        assertNull(runs.output("run-1"))
+        assertEquals("run-2", runs.output("run-2")?.historyId)
+        assertEquals("run-3", runs.output("run-3")?.historyId)
+    }
+
+    @Test
+    fun aRefusedRunKeepsNothing() {
+        core.runResult = { throw Errors.invalid("refused") }
+        val runs = OutputRuns(core, appScope)
+        runs.start("m1", action("status"), emptyMap())
+        assertNull(runs.output("run-1"))
     }
 }
 

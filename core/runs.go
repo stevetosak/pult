@@ -30,16 +30,28 @@ const (
 	FaultEndedWithApp = "ended with the app"
 )
 
+// RunOutput receives an output Run: the id the history gives it, then its
+// two streams.
+type RunOutput struct {
+	Stdout, Stderr io.Writer
+	// Started, when not nil, gets the Run's id in the history before its
+	// command starts, so the app can find the output of a Run of the history.
+	Started func(runID string)
+}
+
 // Run runs an Action of the Kind output and streams its output. The Machine's
 // pult checks the pin and the values again before the command starts. The
 // history keeps the Run; it is never started again by itself.
-func (c *Core) Run(ctx context.Context, id string, a action.Action, values map[string]string, stdout, stderr io.Writer) (int, error) {
+func (c *Core) Run(ctx context.Context, id string, a action.Action, values map[string]string, out RunOutput) (int, error) {
 	conn, command, err := c.prepareRun(ctx, id, a, values, action.KindOutput)
 	if err != nil {
 		return remote.NoExit, err
 	}
 	run := c.startRun(id, a, values)
-	code, err := conn.Command(ctx, command, stdout, stderr)
+	if out.Started != nil {
+		out.Started(run.ID)
+	}
+	code, err := conn.Command(ctx, command, out.Stdout, out.Stderr)
 	c.endRun(run, code, err)
 	return code, err
 }
