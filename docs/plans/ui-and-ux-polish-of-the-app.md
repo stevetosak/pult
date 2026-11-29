@@ -2,7 +2,7 @@
 title: "UI and UX polish: the app reads and works well on a phone"
 description: "A pass over the screens of the Pult app, after the first version, to find and fix what makes them slow, cramped or unclear on a phone."
 type: plan
-status: active
+status: done
 topics: [android, ui]
 ---
 
@@ -124,3 +124,9 @@ dialog (steps 5–7), and at the end, so that each batch needs one install.
       hint names `sudo "$(command -v pult)" host-key`, which works on every
       Machine: sudo's secure_path leaves out `~/.local/bin`, where pult
       installs, so `sudo pult host-key` would not find it.
+
+The Operator saw every fix on the phone in the three checks, on the debug
+build: the terminal steps after step 4, the Actions, the output and the Pin
+dialog of a new and a changed Action after step 7, and the Machines and the
+host key dialog after step 9, whose groups matched those of
+`pult host-key` on the laptop.
