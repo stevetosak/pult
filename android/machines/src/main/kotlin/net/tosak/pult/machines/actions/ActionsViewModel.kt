@@ -205,14 +205,20 @@ class ActionsViewModel(
     }
 
     /** Run again: the form filled with that Run's values; the pin and confirm steps still apply. */
-    fun runAgain(run: Run) {
+    fun runAgain(run: Run) = runAgain(run.action, run.params)
+
+    /**
+     * Opens the form of [actionId] filled with [values], through the pin and
+     * confirm steps; it never runs at once (ADR 0007).
+     */
+    fun runAgain(actionId: String, values: Map<String, String>) {
         val actions = (_state.value.list as? ActionList.Loaded)?.actions.orEmpty()
-        val action = actions.firstOrNull { it.action.id == run.action }
-            ?: return notice("The Machine no longer lists ${run.action}.")
+        val action = actions.firstOrNull { it.action.id == actionId }
+            ?: return notice("The Machine no longer lists $actionId.")
         _state.update { it.copy(showHistory = false) }
         // A value for a Parameter the Action no longer has would be refused; keep the others.
         val names = action.action.params.map { it.name }.toSet()
-        open(action, defaults(action) + run.params.filterKeys { it in names })
+        open(action, defaults(action) + values.filterKeys { it in names })
     }
 
     private fun start(action: MachineAction, values: Map<String, String>) {

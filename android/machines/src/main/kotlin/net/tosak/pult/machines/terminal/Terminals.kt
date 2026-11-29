@@ -177,8 +177,9 @@ class Terminals(
         _open.value.lastOrNull { it.machineId == machineId && kind(it.kind) }
 
     private companion object {
-        // The component reports its real size once it is laid out; the Core
-        // opens with the last size it got before the login ends.
+        // The component reports its real size once it is laid out; the Bridge
+        // waits for that first size before it opens, and uses this one only
+        // when none comes in time.
         const val INITIAL_ROWS = 24
         const val INITIAL_COLS = 80
     }

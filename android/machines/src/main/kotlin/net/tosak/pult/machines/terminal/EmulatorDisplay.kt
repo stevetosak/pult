@@ -1,14 +1,12 @@
 package net.tosak.pult.machines.terminal
 
-import android.graphics.Typeface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.res.ResourcesCompat
-import net.tosak.pult.base.R
 import net.tosak.pult.base.TerminalColors
+import net.tosak.pult.base.terminalTypeface
 import org.connectbot.terminal.ModifierManager
 import org.connectbot.terminal.Terminal
 import org.connectbot.terminal.TerminalEmulator
@@ -37,7 +35,7 @@ class EmulatorDisplay private constructor(private val emulator: TerminalEmulator
     @Composable
     override fun Content(terminal: OpenTerminal, modifier: Modifier) {
         val context = LocalContext.current
-        val typeface = remember { ResourcesCompat.getFont(context, R.font.spline_sans_mono) ?: Typeface.MONOSPACE }
+        val typeface = remember { terminalTypeface(context) }
         val modifiers = remember(terminal) { StickyCtrl(terminal) }
         Terminal(
             terminalEmulator = emulator,

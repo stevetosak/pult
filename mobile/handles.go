@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"sync"
+	"time"
 
 	"github.com/stevetosak/pult/core/remote"
 )
@@ -57,14 +58,24 @@ type terminalSession interface {
 	Wait() (int, error)
 }
 
-// Terminal is a terminal Run or the Shell. It starts at once: the login runs
-// first, then TerminalOutput.Opened says that keys can be sent. WaitResult returns
+// firstSizeWait is how long a terminal waits for the first size its component
+// reports before it opens at the size it started with. The component reports
+// once it is laid out, a moment after the start, and a program that reads the
+// size once at its start, as pinentry does, then draws to fit.
+var firstSizeWait = 500 * time.Millisecond
+
+// Terminal is a terminal Run or the Shell. It starts at once: it waits for the
+// first Resize (at most firstSizeWait), the login runs, then
+// TerminalOutput.Opened says that keys can be sent. WaitResult returns
 // {"exitCode":n} when the process ends; Close hangs up, also during the login.
 type Terminal struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	result string
 	err    error
+
+	sized     chan struct{} // closed by the first Resize
+	sizedOnce sync.Once
 
 	mu      sync.Mutex
 	size    remote.Size
@@ -76,7 +87,7 @@ type openFunc func(ctx context.Context, size remote.Size, output *terminalWriter
 
 func startTerminal(rows, cols int, out TerminalOutput, open openFunc) *Terminal {
 	ctx, cancel := context.WithCancel(context.Background())
-	t := &Terminal{cancel: cancel, done: make(chan struct{}), size: remote.Size{Rows: rows, Cols: cols}}
+	t := &Terminal{cancel: cancel, done: make(chan struct{}), sized: make(chan struct{}), size: remote.Size{Rows: rows, Cols: cols}}
 	output := &terminalWriter{out: out}
 	go func() {
 		defer close(t.done)
@@ -87,6 +98,14 @@ func startTerminal(rows, cols int, out TerminalOutput, open openFunc) *Terminal 
 }
 
 func (t *Terminal) run(ctx context.Context, output *terminalWriter, open openFunc) (any, error) {
+	wait := time.NewTimer(firstSizeWait)
+	defer wait.Stop()
+	select {
+	case <-t.sized:
+	case <-wait.C:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	t.mu.Lock()
 	size := t.size
 	t.mu.Unlock()
@@ -150,7 +169,7 @@ func (t *Terminal) Write(keys []byte) error {
 }
 
 // Resize tells the terminal its new size. Before Opened, it sets the size the
-// terminal opens with.
+// terminal opens with, and the first Resize ends the wait for it.
 func (t *Terminal) Resize(rows, cols int) error {
 	return guard(func() error {
 		if t.done == nil {
@@ -161,6 +180,7 @@ func (t *Terminal) Resize(rows, cols int) error {
 		t.size = size
 		session := t.session
 		t.mu.Unlock()
+		t.sizedOnce.Do(func() { close(t.sized) })
 		if session == nil {
 			return nil
 		}

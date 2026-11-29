@@ -35,16 +35,16 @@ class AppContainer(context: Context) {
     /** The scope of the work that outlives a screen: the Runs and the Shells (ADR 0007). */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private val terminal = TerminalFeature(Terminals(core, appScope, EmulatorDisplay.factory))
+    // The two Features call each other: a terminal Action opens a terminal Run,
+    // and a terminal Run's Run again goes back through the Actions' form.
+    private val terminal: TerminalFeature = TerminalFeature(
+        Terminals(core, appScope, EmulatorDisplay.factory),
+        runsAgain = { machineId, actionId, values -> actions.runAgain(machineId, actionId, values) },
+    )
+    private val actions: ActionsFeature = ActionsFeature(OutputRuns(core, appScope), terminalRuns = terminal)
 
     val panels: List<Panel> = listOf(
-        MachinesPanel(
-            core,
-            features = listOf(
-                ActionsFeature(OutputRuns(core, appScope), terminalRuns = terminal),
-                terminal,
-            ),
-        ),
+        MachinesPanel(core, features = listOf(actions, terminal)),
     )
 
     fun dismissBanner() {

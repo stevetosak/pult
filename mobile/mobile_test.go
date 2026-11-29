@@ -391,6 +391,48 @@ func TestTerminalRunThroughTheBridge(t *testing.T) {
 	}
 }
 
+// The terminal component reports its size once it is laid out, a moment
+// after the terminal starts. A program that reads the size once at its start,
+// as pinentry does, must get that size, not the one the terminal started with.
+func TestTerminalOpensAtTheFirstReportedSize(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	f.confirm(t, fakepult.UnlockVault)
+	out := newRecorder()
+	term := f.core.StartTerminalRun(f.id, string(mustJSON(t, fakepult.UnlockVault)), "", 24, 80, out)
+	time.Sleep(50 * time.Millisecond) // the component's first layout
+	if err := term.Resize(30, 100); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, out.opened, "Opened")
+	if err := term.Write([]byte("secret\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := term.WaitResult(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.machine.StartSizes(); len(got) != 1 || got[0] != (sshtest.Size{Rows: 30, Cols: 100}) {
+		t.Errorf("the program started at %v, want 30x100", got)
+	}
+}
+
+// Without a reported size, the terminal opens at the size it started with.
+func TestTerminalWithoutAReportedSizeOpensAtItsStartSize(t *testing.T) {
+	f := newFixture(t, sshtest.Config{})
+	f.confirm(t, fakepult.UnlockVault)
+	out := newRecorder()
+	term := f.core.StartTerminalRun(f.id, string(mustJSON(t, fakepult.UnlockVault)), "", 24, 80, out)
+	waitFor(t, out.opened, "Opened")
+	if err := term.Write([]byte("secret\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := term.WaitResult(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.machine.StartSizes(); len(got) != 1 || got[0] != (sshtest.Size{Rows: 24, Cols: 80}) {
+		t.Errorf("the program started at %v, want 24x80", got)
+	}
+}
+
 func TestTerminalCloseStopsAHeldLogin(t *testing.T) {
 	hold := make(chan struct{})
 	defer close(hold)
