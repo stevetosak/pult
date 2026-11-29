@@ -73,3 +73,19 @@ bundled. The light scheme is the landing page's; the dark scheme keeps the
 hues with paper and ink swapped, and the system setting chooses. The terminal
 keeps a dark scheme of its own. Material You colors from the wallpaper were
 the other option; they give Pult no identity and change with the wallpaper.
+
+## Amendment, 2026-11-29: text variants of the accent and the states
+
+Used as text, the tokens did not reach 4.5:1 on the surfaces of either scheme:
+on paper-2 the accent read at 3.3:1, `ok` at 2.4:1, `warn` at 1.7:1 and `stop`
+at 3.8:1, and on ink-2 the accent at 3.1:1 and `stop` at 2.7:1. Pult derives
+a text variant of each from its oklch value, with the same hue and chroma and
+another lightness, and uses it for the primary and error slots and the state
+colors; fills such as the floating button keep the tokens. The values are
+Pult's own, which the decision of 2026-11-12 allows, and the design system's
+tokens are unchanged. Light mode stays, so the app still follows the system
+setting; a dark-only app was the other option. Every slot of both schemes is
+set from the tokens, and the things on a terminal (its extra keys, the Secret
+field and its end bar) take the dark scheme whatever the setting. A unit test
+holds both rules: no slot keeps Material's baseline value, and text reaches
+4.5:1 on its surface.
