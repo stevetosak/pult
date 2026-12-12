@@ -15,6 +15,8 @@ serialization = "1.13.0"
 coroutines = "1.11.0"
 junit = "4.13.2"
 termlib = "0.3.15"
+# Read on Google Maven on 2026-12-12 (spike, debug build only).
+firebase-messaging = "26.0.3"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
@@ -36,6 +38,7 @@ coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-androi
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 junit = { module = "junit:junit", version.ref = "junit" }
 termlib = { module = "org.connectbot:termlib", version.ref = "termlib" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebase-messaging" }
 # The Core, bound by `make bind` into ../build/m2 (see settings.gradle.kts).
 pult-core = { module = "pult:core", version = "dev" }
 
