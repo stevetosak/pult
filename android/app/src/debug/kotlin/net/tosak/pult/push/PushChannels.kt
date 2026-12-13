@@ -3,42 +3,49 @@ package net.tosak.pult.push
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ContentResolver
 import android.content.Context
 import android.media.AudioAttributes
 import android.os.SystemClock
-import android.provider.Settings
+import androidx.core.net.toUri
 import org.json.JSONObject
 
 /**
  * The channels under test. All are loud; they differ in what Do Not Disturb
  * sees: an alarm's sound, a notification's sound, or a notification's sound on
- * a channel that asks to bypass it.
+ * a channel that asks to bypass it. Each plays the app's own sound: the
+ * phone's default notification sound can be "None", and then a channel that
+ * uses it is silent while Android still reports a sound. Android keeps a
+ * channel's sound for good, so a new sound needs new channel ids.
  */
 object PushChannels {
-    const val ALARM = "push_alarm"
-    const val NORMAL = "push_normal"
-    const val BYPASS = "push_bypass"
+    const val ALARM = "own_alarm"
+    const val NORMAL = "own_normal"
+    const val BYPASS = "own_bypass"
 
     private const val KEEP_MS = 10 * 60 * 1000L
     private const val SHOWN_WITHIN_MS = 1500L
 
+    private val OLD = listOf("push_alarm", "push_normal", "push_bypass")
+
     /** Makes the channels. [BYPASS] only with Do Not Disturb access: Android drops the flag without it, for good. */
     fun create(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(channel(ALARM, "Alarm", AudioAttributes.USAGE_ALARM))
-        manager.createNotificationChannel(channel(NORMAL, "Normal", AudioAttributes.USAGE_NOTIFICATION))
+        OLD.forEach(manager::deleteNotificationChannel)
+        manager.createNotificationChannel(channel(context, ALARM, "Alarm", AudioAttributes.USAGE_ALARM))
+        manager.createNotificationChannel(channel(context, NORMAL, "Normal", AudioAttributes.USAGE_NOTIFICATION))
         if (manager.isNotificationPolicyAccessGranted) {
             manager.createNotificationChannel(
-                channel(BYPASS, "Bypass", AudioAttributes.USAGE_NOTIFICATION).apply { setBypassDnd(true) },
+                channel(context, BYPASS, "Bypass", AudioAttributes.USAGE_NOTIFICATION).apply { setBypassDnd(true) },
             )
         }
     }
 
-    private fun channel(id: String, name: String, usage: Int) =
+    private fun channel(context: Context, id: String, name: String, usage: Int) =
         NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
             val attributes = AudioAttributes.Builder().setUsage(usage)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-            setSound(Settings.System.DEFAULT_NOTIFICATION_URI, attributes)
+            setSound("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/push_alarm".toUri(), attributes)
             enableVibration(true)
         }
 
@@ -51,6 +58,8 @@ object PushChannels {
             .setContentTitle("Push $id")
             .setContentText("A test of the spike")
             .setTimeoutAfter(KEEP_MS)
+            // Android 16 plays an alarm channel as a notification unless the notification is an alarm too.
+            .setCategory(if (channelId == ALARM) Notification.CATEGORY_ALARM else Notification.CATEGORY_STATUS)
             .build()
         val start = SystemClock.elapsedRealtime()
         manager.notify(id, 1, notification)

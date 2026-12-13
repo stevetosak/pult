@@ -108,7 +108,7 @@ func parsePlan(command string, args []string) (plan, error) {
 	flags.StringVar(&p.state, "state", "", "the closed state: swiped, cleared, or a name for a series")
 	flags.StringVar(&p.settings, "settings", "fresh", "the phone's settings, for the table")
 	flags.StringVar(&p.form, "form", formData, "data, notification or remote")
-	flags.StringVar(&p.channel, "channel", "push_alarm", "push_alarm, push_normal or push_bypass")
+	flags.StringVar(&p.channel, "channel", "own_alarm", "own_alarm, own_normal or own_bypass")
 	flags.IntVar(&p.count, "count", 1, "how many pushes")
 	flags.DurationVar(&p.start, "start", 0, "wait before the first push (series)")
 	flags.DurationVar(&p.gap, "gap", time.Minute, "wait between two pushes (series)")
