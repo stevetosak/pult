@@ -7,9 +7,6 @@ import (
 	"text/tabwriter"
 )
 
-// coldWithinMs: a process that started at most this long before the push was started by it.
-const coldWithinMs = 15_000
-
 // row is the result of the pushes that share a state, the settings, a form and a channel.
 type row struct {
 	key                                         [4]string
@@ -70,7 +67,7 @@ func (r *row) add(s sentRecord, received, handled phoneRecord, times int) {
 	if times > 1 {
 		r.doubled++
 	}
-	if received.ReceivedAt-received.ProcessStart <= coldWithinMs {
+	if received.startedBy(s) {
 		r.cold++
 	}
 	if received.Priority != received.OriginalPriority {

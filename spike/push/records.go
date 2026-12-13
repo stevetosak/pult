@@ -79,6 +79,11 @@ type phoneRecord struct {
 	} `json:"receipt"`
 }
 
+// startedBy says if the push started the app's process: the process is younger than the push, on the phone's clock.
+func (r phoneRecord) startedBy(s sentRecord) bool {
+	return r.ProcessStart > s.SentAt+s.OffsetMs
+}
+
 func readRecords[T any](path string) ([]T, error) {
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {

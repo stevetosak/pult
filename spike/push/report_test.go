@@ -43,3 +43,12 @@ func TestMedian(t *testing.T) {
 		t.Errorf("even: %d", got)
 	}
 }
+
+func TestStartedByIsFalseForAnAppThatRanBeforeThePush(t *testing.T) {
+	sent := sentRecord{SentAt: 20_000, OffsetMs: -800}
+	open := phoneRecord{ProcessStart: 8_000, ReceivedAt: 19_700}
+	closed := phoneRecord{ProcessStart: 19_500, ReceivedAt: 19_700}
+	if open.startedBy(sent) || !closed.startedBy(sent) {
+		t.Errorf("open = %v, closed = %v, want false and true", open.startedBy(sent), closed.startedBy(sent))
+	}
+}
