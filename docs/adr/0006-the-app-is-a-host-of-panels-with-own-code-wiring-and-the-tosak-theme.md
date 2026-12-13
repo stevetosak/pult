@@ -101,3 +101,18 @@ works, and the APK carries 2.6 MB more before compression. A subset of the
 symbol font would have been a few KB but needs a build tool and leaves gaps
 that show one tool at a time; JetBrains Mono Nerd Font would have replaced
 the theme's font at about 5 MB for two weights.
+
+## Amendment, 2026-12-13: the bar shows on first screens only, and a Panel has a badge
+
+With Alerts as the second Panel, the navigation bar shows for the first time.
+It shows only on the first screen of each Panel and is gone on every screen
+below it, so that the terminal loses no line to it. The other way was a screen
+that asks the host for the whole height, as a Feature asks the Machine's
+screen; it would make each deep screen ask for what all of them want. The
+first Panel in the list, Machines, is the one the app opens on.
+
+The Panel interface gets a badge, which the bar draws on the Panel's item; a
+Panel without one shows none. The host draws it and knows nothing of what it
+counts, as with the other members of the interface. The reasons, and what the
+badge of Alerts shows, are in
+[ADR 0008](0008-the-alerts-panel-shows-what-is-wrong-now-and-takes-its-state-only-from-the-hub.md).
