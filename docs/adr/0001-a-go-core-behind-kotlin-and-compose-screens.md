@@ -72,3 +72,14 @@ preference, and the shared `action` package is the other gain.
 - An SSH key in the Android Keystore, for a Machine without Tailscale SSH,
   signs through a call from the Core back to Kotlin.
 - The screens are Kotlin, so the Operator reads Kotlin for every screen change.
+
+## Amendment, 2026-12-13: only logic that needs SSH or a Machine's format is in the Core
+
+The decision above was made when reaching the Machines was all that Pult did.
+The Alerts Panel uses no SSH and shares no format with a Machine, so its logic
+is Kotlin in its own module
+([ADR 0008](0008-the-alerts-panel-shows-what-is-wrong-now-and-takes-its-state-only-from-the-hub.md)).
+The rule for every later Panel: its logic goes in the Core when it uses SSH or
+shares a format with a Machine, which are the reasons the Core is Go; any other
+Panel keeps its logic in its own module and needs neither the Core nor the
+Bridge. Nothing changes for the Machines Panel.

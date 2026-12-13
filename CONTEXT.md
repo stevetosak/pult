@@ -2,13 +2,14 @@
 
 Pult is the Operator's control center on the phone. Its first part reaches the
 Operator's machines: it runs actions on them with one tap and opens a terminal
-on them, over SSH, and each machine describes its own actions. More parts
-follow, such as the management of notifications.
+on them, over SSH, and each machine describes its own actions. Its second
+part, Alerts, shows what is wrong in the systems that report to it, and rings
+for what cannot wait. More parts can follow.
 
 ## Language
 
 **Panel**:
-A top-level part of Pult with its own screens, a module behind one interface: Machines first, the management of notifications later.
+A top-level part of Pult with its own screens, a module behind one interface: Machines first, then Alerts.
 _Avoid_: area, module, section, tab
 
 **Operator**:
@@ -70,3 +71,35 @@ The thin Go package that gomobile binds, between the Core and the Kotlin screens
 **Feature**:
 A tab on a Machine's screen (Actions, Terminal, later Files or Status), a module behind one interface; it lives inside the Machines Panel.
 _Avoid_: plugin, Panel
+
+**Problem**:
+Something wrong that a Source reported, shown in the Alerts Panel. It is open, confirmed or solved, and only its Source solves it. Its tier is Alarm or Warning.
+_Avoid_: alert (Alerts is the Panel's title, never one item), issue, incident
+
+**Alarm**:
+A Problem to act on now. It rings through Do Not Disturb, again and again until it is confirmed or solved.
+_Avoid_: alert, critical
+
+**Warning**:
+A Problem to act on soon. It shows a normal notification and obeys Do Not Disturb.
+_Avoid_: action (the Hub's word for this tier; in Pult an Action is a command on a Machine)
+
+**Notice**:
+Something good to know that a Source reported, such as a deploy. It needs nothing: it is never confirmed, never counts as open, shows no notification and goes away with age.
+_Avoid_: alert, info, warning
+
+**Confirm**:
+To say "I have seen it" about a Problem. The Problem stays until its Source solves it, but it does not ring again. It counts only when the Hub has accepted it.
+_Avoid_: acknowledge, dismiss, solve
+
+**Receipt**:
+What Pult sends to the Hub for each push: that it arrived, and whether it was shown. The Operator does nothing for it.
+_Avoid_: confirmation
+
+**Hub**:
+The service outside Pult that collects what the Sources report, sets the tier, keeps the list and sends the pushes.
+_Avoid_: server, backend
+
+**Source**:
+A system that reports Problems and Notices to the Hub, such as a monitoring system or a deploy job. It need not be a Machine.
+_Avoid_: sender, Machine
